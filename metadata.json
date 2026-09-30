@@ -1,0 +1,6 @@
+{
+  "name": "AI-Assisted Code Review and Defect Prediction",
+  "description": "An academic benchmark and evaluation dashboard for AI-assisted code review, SonarQube static analysis, defect prediction probabilities, and XAI feature attributions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
