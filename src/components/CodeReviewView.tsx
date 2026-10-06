@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   Play, 
   Upload, 
@@ -11,17 +11,18 @@ import {
   Check, 
   Copy, 
   Flame, 
-  ArrowRight,
-  FolderOpen,
-  Info,
-  Server,
-  FlaskConical,
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  CircleDot
+  ArrowRight, 
+  FolderOpen, 
+  Info, 
+  Server, 
+  FlaskConical, 
+  AlertCircle, 
+  CheckCircle2, 
+  Clock, 
+  CircleDot 
 } from 'lucide-react';
 import { BenchmarkCase, SupportedLanguage, LiveAnalysisResult } from '../types';
+import { apiService } from '../services/api';
 import { CodeViewer } from './CodeViewer';
 
 interface CodeReviewViewProps {
@@ -66,7 +67,18 @@ export const CodeReviewView: React.FC<CodeReviewViewProps> = ({
   onReset
 }) => {
   const [isDragging, setIsDragging] = useState(false);
+  const [sonarOnline, setSonarOnline] = useState<boolean | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (analysisMode === 'live_fastapi' && isBackendOnline) {
+      apiService.getSonarQubeStatus().then((res: any) => {
+        if (res.success && res.data) {
+          setSonarOnline(res.data.is_online);
+        }
+      }).catch(() => {});
+    }
+  }, [analysisMode, isBackendOnline]);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -86,13 +98,24 @@ export const CodeReviewView: React.FC<CodeReviewViewProps> = ({
     }
   };
 
+  const hasLiveSonar = !!liveAnalysisResult?.sonarqube;
+
   const processingStages = [
     { name: 'Code Input', status: 'READY', icon: CheckCircle2, color: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
     { name: 'FastAPI Backend', status: isBackendOnline ? 'ONLINE' : 'OFFLINE', icon: isBackendOnline ? CheckCircle2 : AlertCircle, color: isBackendOnline ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-amber-700 bg-amber-50 border-amber-200' },
-    { name: 'SonarQube', status: 'IN DEVELOPMENT', icon: Clock, color: 'text-amber-700 bg-amber-50 border-amber-200' },
-    { name: 'LLM Review', status: 'IN DEVELOPMENT', icon: Clock, color: 'text-amber-700 bg-amber-50 border-amber-200' },
-    { name: 'Defect Prediction', status: 'NOT IMPLEMENTED', icon: CircleDot, color: 'text-slate-600 bg-slate-100 border-slate-200' },
-    { name: 'SHAP / XAI', status: 'NOT IMPLEMENTED', icon: CircleDot, color: 'text-slate-600 bg-slate-100 border-slate-200' }
+    { 
+      name: 'SonarQube', 
+      status: hasLiveSonar 
+        ? `${liveAnalysisResult!.sonarqube!.qualityGateStatus}` 
+        : sonarOnline === true 
+          ? 'ONLINE (:9000)' 
+          : 'IMPLEMENTED', 
+      icon: CheckCircle2, 
+      color: 'text-emerald-700 bg-emerald-50 border-emerald-200' 
+    },
+    { name: 'LLM Review', status: 'NOT IMPLEMENTED YET', icon: CircleDot, color: 'text-slate-600 bg-slate-100 border-slate-200' },
+    { name: 'Defect Prediction', status: 'NOT IMPLEMENTED YET', icon: CircleDot, color: 'text-slate-600 bg-slate-100 border-slate-200' },
+    { name: 'SHAP / XAI', status: 'NOT IMPLEMENTED YET', icon: CircleDot, color: 'text-slate-600 bg-slate-100 border-slate-200' }
   ];
 
   return (
@@ -297,10 +320,18 @@ export const CodeReviewView: React.FC<CodeReviewViewProps> = ({
           filename={currentFilename}
           language={currentLanguage}
           analysisMode={analysisMode}
-          lineSaliency={currentBenchmark.xai.lineSaliency}
+          lineSaliency={analysisMode === 'benchmark_demo' ? currentBenchmark.xai.lineSaliency : undefined}
           selectedLine={selectedLine}
-          sonarIssues={currentBenchmark.sonarqube.issues}
-          llmFindings={currentBenchmark.llmReview.findings}
+          sonarIssues={
+            analysisMode === 'live_fastapi' 
+              ? (liveAnalysisResult?.sonarqube?.issues || []) 
+              : currentBenchmark.sonarqube.issues
+          }
+          llmFindings={
+            analysisMode === 'live_fastapi' 
+              ? (liveAnalysisResult?.llmReview?.findings || []) 
+              : currentBenchmark.llmReview.findings
+          }
           onCodeChange={onCodeChange}
           onLanguageChange={onLanguageChange}
           onFileUpload={onFileUpload}

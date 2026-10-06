@@ -52,11 +52,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const roadmapSteps = [
     { phase: 'PHASE 1', title: 'Frontend UI & Code Inspection Workspace', status: 'IMPLEMENTED', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle2 },
     { phase: 'PHASE 2', title: 'FastAPI Backend Architecture & Request Validation', status: 'IMPLEMENTED', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle2 },
-    { phase: 'PHASE 3', title: 'SonarQube Scanner & Web API Integration', status: 'IN DEVELOPMENT', badge: 'bg-amber-50 text-amber-700 border-amber-200', icon: Clock },
-    { phase: 'PHASE 4', title: 'LLM Semantic Code Review Engine Binding', status: 'IN DEVELOPMENT', badge: 'bg-amber-50 text-amber-700 border-amber-200', icon: Clock },
-    { phase: 'PHASE 5', title: 'ML Defect Prediction Model Artifact (scikit-learn/XGBoost)', status: 'NOT IMPLEMENTED', badge: 'bg-slate-100 text-slate-600 border-slate-200', icon: CircleDot },
-    { phase: 'PHASE 6', title: 'TreeSHAP & Saliency Attribution Integration', status: 'NOT IMPLEMENTED', badge: 'bg-slate-100 text-slate-600 border-slate-200', icon: CircleDot },
-    { phase: 'PHASE 7', title: 'Persistent Database & Full Legacy Modernization Integration', status: 'NOT IMPLEMENTED', badge: 'bg-slate-100 text-slate-600 border-slate-200', icon: CircleDot }
+    { phase: 'PHASE 3', title: 'SonarQube Scanner & Web API Integration', status: 'IMPLEMENTED', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle2 },
+    { phase: 'PHASE 4', title: 'LLM Semantic Code Review Engine Binding', status: 'NOT IMPLEMENTED YET', badge: 'bg-slate-100 text-slate-600 border-slate-200', icon: CircleDot },
+    { phase: 'PHASE 5', title: 'ML Defect Prediction Model Artifact (scikit-learn/XGBoost)', status: 'NOT IMPLEMENTED YET', badge: 'bg-slate-100 text-slate-600 border-slate-200', icon: CircleDot },
+    { phase: 'PHASE 6', title: 'TreeSHAP & Saliency Attribution Integration', status: 'NOT IMPLEMENTED YET', badge: 'bg-slate-100 text-slate-600 border-slate-200', icon: CircleDot },
+    { phase: 'PHASE 7', title: 'Persistent Database & Full Legacy Modernization Integration', status: 'NOT IMPLEMENTED YET', badge: 'bg-slate-100 text-slate-600 border-slate-200', icon: CircleDot }
   ];
 
   return (
@@ -184,12 +184,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-slate-800">SonarQube Static</span>
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded">
-                IN DEVELOPMENT
+              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded">
+                IMPLEMENTED
               </span>
             </div>
             <p className="text-[11px] text-slate-500 leading-snug">
-              Service scaffold prepared. Local SonarQube scanner container & Web API retrieval pending.
+              Local scanner CLI runner, temporary project analysis, Compute Engine polling, and Web API integration.
             </p>
           </div>
 

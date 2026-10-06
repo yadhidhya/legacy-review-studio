@@ -35,6 +35,21 @@ export interface SonarQubeResult {
   cyclomaticComplexity: number;
   cognitiveComplexity: number;
   issues: SonarIssue[];
+  projectKey?: string;
+  serverUrl?: string;
+  dashboardUrl?: string;
+  executionTimeSeconds?: number;
+  integration_note?: string;
+}
+
+export interface SonarQubeStatus {
+  server_url: string;
+  is_online: boolean;
+  server_version: string | null;
+  auth_configured: boolean;
+  scanner_detected: boolean;
+  scanner_type: string | null;
+  status_message: string;
 }
 
 export type LlmCategory = 
@@ -168,6 +183,7 @@ export interface LiveAnalysisResult {
   };
   message: string;
   sonarqube?: SonarQubeResult | null;
+  sonarqube_error?: string | null;
   llmReview?: LlmReviewResult | null;
   defectPrediction?: DefectPredictionResult | null;
   xai?: XaiExplanationResult | null;

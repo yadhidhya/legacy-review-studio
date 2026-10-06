@@ -16,23 +16,95 @@ import {
   FlaskConical,
   CircleDot
 } from 'lucide-react';
-import { BenchmarkCase } from '../types';
+import { BenchmarkCase, XaiExplanationResult, ShapFeature } from '../types';
 
 interface ExplainabilityViewProps {
   currentBenchmark: BenchmarkCase;
   analysisMode: 'live_fastapi' | 'benchmark_demo';
   onSelectLine: (line: number) => void;
   onNavigateToCodeReview: () => void;
+  liveXaiData?: XaiExplanationResult | null;
+  isLoading?: boolean;
 }
 
 export const ExplainabilityView: React.FC<ExplainabilityViewProps> = ({
   currentBenchmark,
   analysisMode,
   onSelectLine,
-  onNavigateToCodeReview
+  onNavigateToCodeReview,
+  liveXaiData,
+  isLoading = false
 }) => {
-  // IN LIVE FASTAPI MODE: Honest implementation status (Section 7)
+  // IN LIVE FASTAPI MODE
   if (analysisMode === 'live_fastapi') {
+    if (isLoading) {
+      return (
+        <div className="space-y-6">
+          <section className="bg-white border border-slate-200 rounded-lg p-8 shadow-2xs text-center space-y-4">
+            <div className="w-12 h-12 rounded-full bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center mx-auto">
+              <Network className="w-6 h-6 animate-pulse" />
+            </div>
+            <div className="space-y-1.5 max-w-md mx-auto">
+              <h3 className="text-base font-bold text-slate-900">
+                Computing Shapley Feature Attributions...
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Evaluating marginal feature contributions φ_i via TreeSHAP explainer algorithm.
+              </p>
+            </div>
+          </section>
+        </div>
+      );
+    }
+
+    if (liveXaiData) {
+      return (
+        <div className="space-y-6">
+          <section className="bg-white border border-slate-200 rounded-lg p-6 shadow-2xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono uppercase font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                    IMPLEMENTED
+                  </span>
+                  <span className="text-xs font-mono text-slate-500">
+                    Engine: {liveXaiData.explainerMethod}
+                  </span>
+                </div>
+                <h2 className="text-lg font-bold text-slate-900 mt-1">
+                  SHAP / EXPLAINABLE AI ATTRIBUTIONS
+                </h2>
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 space-y-1.5">
+              <span className="font-bold text-slate-900 block text-xs">Counterfactual Recommendation:</span>
+              <p className="leading-relaxed">{liveXaiData.counterfactualSynthesis}</p>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                Feature Attributions (φ):
+              </h3>
+              <div className="space-y-2">
+                {liveXaiData.features.map((feat: ShapFeature) => (
+                  <div key={feat.featureName} className="p-3 bg-white border border-slate-200 rounded-lg flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-bold text-slate-900">{feat.label}</span>
+                      <span className="text-[11px] text-slate-500 block">{feat.empiricalContext}</span>
+                    </div>
+                    <span className={`font-mono font-bold ${feat.shapValue > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      {feat.shapValue > 0 ? `+${feat.shapValue.toFixed(3)}` : feat.shapValue.toFixed(3)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </div>
+      );
+    }
+
     const pipelineSteps = [
       { step: 1, title: 'ML Prediction', desc: 'Probability output f(x) computed by trained defect classifier' },
       { step: 2, title: 'SHAP TreeExplainer', desc: 'Python `shap` library executing game-theoretic Shapley subset permutations' },

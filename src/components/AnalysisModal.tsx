@@ -108,21 +108,21 @@ export const AnalysisModal: React.FC<AnalysisModalProps> = ({
 
                 <div className="p-3 bg-white flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <Clock className="w-4 h-4 text-amber-500 shrink-0" />
-                    <span className="text-slate-600">SonarQube Static Analysis</span>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="font-medium text-slate-800">SonarQube Static Analysis</span>
                   </div>
-                  <span className="font-mono text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                    IN DEVELOPMENT
+                  <span className="font-mono text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    IMPLEMENTED
                   </span>
                 </div>
 
                 <div className="p-3 bg-white flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <Clock className="w-4 h-4 text-amber-500 shrink-0" />
-                    <span className="text-slate-600">LLM Semantic Review</span>
+                    <CircleDot className="w-4 h-4 text-slate-400 shrink-0" />
+                    <span className="text-slate-500">LLM Semantic Review</span>
                   </div>
-                  <span className="font-mono text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                    IN DEVELOPMENT
+                  <span className="font-mono text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                    NOT IMPLEMENTED YET
                   </span>
                 </div>
 
@@ -132,7 +132,7 @@ export const AnalysisModal: React.FC<AnalysisModalProps> = ({
                     <span className="text-slate-500">ML Defect Prediction Classifier</span>
                   </div>
                   <span className="font-mono text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                    NOT IMPLEMENTED
+                    NOT IMPLEMENTED YET
                   </span>
                 </div>
 
@@ -142,7 +142,7 @@ export const AnalysisModal: React.FC<AnalysisModalProps> = ({
                     <span className="text-slate-500">TreeSHAP Explainer Attributions</span>
                   </div>
                   <span className="font-mono text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                    NOT IMPLEMENTED
+                    NOT IMPLEMENTED YET
                   </span>
                 </div>
               </div>

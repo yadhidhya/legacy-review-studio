@@ -33,12 +33,17 @@ async def analyze_code(request: AnalyzeRequest):
 
         # 1. SonarQube static analysis (only if live server is enabled)
         sonar_result = None
+        sonar_err_msg = None
         if settings.SONARQUBE_ENABLED:
-            sonar_result = await sonarqube_service.analyze(
-                source_code=request.source_code,
-                filename=request.filename,
-                language=request.language
-            )
+            try:
+                sonar_result = await sonarqube_service.analyze(
+                    source_code=request.source_code,
+                    filename=request.filename,
+                    language=request.language,
+                    project_name=request.project_name
+                )
+            except Exception as sq_err:
+                sonar_err_msg = str(sq_err)
 
         # 2. LLM semantic review (only if live API is enabled)
         llm_result = None
@@ -68,14 +73,30 @@ async def analyze_code(request: AnalyzeRequest):
                 cyclomatic_complexity=sonar_result.cyclomaticComplexity if sonar_result else 1
             )
 
+        sq_status = "disabled"
+        if settings.SONARQUBE_ENABLED:
+            if sonar_result is not None:
+                sq_status = "connected"
+            elif sonar_err_msg is not None:
+                sq_status = "error"
+            else:
+                sq_status = "offline"
+
         services_status = {
             "api_server": "online",
             "code_ingestion": "ready",
-            "sonarqube": "connected" if settings.SONARQUBE_ENABLED else "in_development",
+            "sonarqube": sq_status,
             "llm_review": "connected" if settings.LLM_ENABLED else "in_development",
             "defect_prediction": "connected" if settings.ML_MODEL_ENABLED else "not_implemented",
             "xai_explainer": "connected" if settings.XAI_ENABLED else "not_implemented"
         }
+
+        if sonar_result:
+            summary_msg = f"Live SonarQube analysis completed ({sonar_result.bugsCount} bugs, {sonar_result.vulnerabilitiesCount} vulns, {sonar_result.codeSmellsCount} smells). Downstream modules (LLM, ML, XAI) remain in development."
+        elif sonar_err_msg:
+            summary_msg = f"Live source code ingested. SonarQube execution note: {sonar_err_msg}. Downstream modules in development."
+        else:
+            summary_msg = "Live source code successfully received and validated by FastAPI backend. Downstream analysis modules are in development."
 
         return AnalysisResponse(
             analysis_id=analysis_id,
@@ -86,8 +107,9 @@ async def analyze_code(request: AnalyzeRequest):
             language=request.language,
             lines_of_code=lines_count,
             services_status=services_status,
-            message="Live source code successfully received and validated by FastAPI backend. Downstream analysis modules (SonarQube, LLM, ML, XAI) are in development or pending model/API integration.",
+            message=summary_msg,
             sonarqube=sonar_result,
+            sonarqube_error=sonar_err_msg,
             llmReview=llm_result,
             defectPrediction=prediction_result,
             xai=xai_result

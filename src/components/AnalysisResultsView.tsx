@@ -25,6 +25,7 @@ import {
   Info
 } from 'lucide-react';
 import { BenchmarkCase, SonarIssue, LlmFinding, SonarSeverity, LiveAnalysisResult } from '../types';
+import { SonarQubeSection } from './SonarQubeSection';
 
 interface AnalysisResultsViewProps {
   currentBenchmark: BenchmarkCase;
@@ -33,6 +34,9 @@ interface AnalysisResultsViewProps {
   onSelectLine: (line: number) => void;
   onApplyPatch?: (findingId: string, snippet: string) => void;
   onNavigateToCodeReview: () => void;
+  isLoading?: boolean;
+  liveError?: string | null;
+  onRunAnalysis?: () => void;
 }
 
 export const AnalysisResultsView: React.FC<AnalysisResultsViewProps> = ({
@@ -41,7 +45,10 @@ export const AnalysisResultsView: React.FC<AnalysisResultsViewProps> = ({
   liveAnalysisResult,
   onSelectLine,
   onApplyPatch,
-  onNavigateToCodeReview
+  onNavigateToCodeReview,
+  isLoading = false,
+  liveError,
+  onRunAnalysis
 }) => {
   const [sourceFilter, setSourceFilter] = useState<'ALL' | 'SONARQUBE' | 'LLM' | 'COMBINED'>('ALL');
   const [severityFilter, setSeverityFilter] = useState<string>('ALL');
@@ -51,10 +58,45 @@ export const AnalysisResultsView: React.FC<AnalysisResultsViewProps> = ({
 
   // IF IN LIVE FASTAPI MODE
   if (analysisMode === 'live_fastapi') {
-    // If no live results or no real analysis modules have completed yet
+    // 1. Loading state while analysis is actively executing
+    if (isLoading) {
+      return (
+        <div className="space-y-6">
+          <div className="bg-indigo-50/70 border border-indigo-200 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <Server className="w-5 h-5 text-indigo-600 shrink-0" />
+              <div>
+                <span className="font-bold text-indigo-950 text-sm">
+                  Live FastAPI Analysis Pipeline
+                </span>
+                <p className="text-slate-600 text-[11px] mt-0.5">
+                  Analysis in progress on backend and local engine services...
+                </p>
+              </div>
+            </div>
+            <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 self-start sm:self-center">
+              PROCESSING
+            </span>
+          </div>
+
+          <section className="bg-white border border-slate-200 rounded-lg p-8 shadow-2xs text-center space-y-4">
+            <div className="w-12 h-12 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center mx-auto">
+              <Clock className="w-6 h-6 animate-pulse" />
+            </div>
+            <div className="space-y-1.5 max-w-md mx-auto">
+              <h3 className="text-base font-bold text-slate-900">
+                Running Live Analysis Pipeline...
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                FastAPI is ingesting source code, executing SonarScanner, and querying the local SonarQube server.
+              </p>
+            </div>
+          </section>
+        </div>
+      );
+    }
+
     const hasLiveSonar = !!liveAnalysisResult?.sonarqube;
-    const hasLiveLlm = !!liveAnalysisResult?.llmReview;
-    const hasLivePrediction = !!liveAnalysisResult?.defectPrediction;
 
     return (
       <div className="space-y-6">
@@ -75,6 +117,19 @@ export const AnalysisResultsView: React.FC<AnalysisResultsViewProps> = ({
             LIVE MODE
           </span>
         </div>
+
+        {/* Global Live Error if any */}
+        {liveError && (
+          <div className="p-4 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 space-y-2">
+            <div className="flex items-center gap-2 font-bold">
+              <AlertTriangle className="w-4 h-4 text-rose-600" />
+              <span>Analysis Pipeline Execution Error:</span>
+            </div>
+            <p className="font-mono text-[11px] bg-white/80 p-3 rounded border border-rose-200 break-words leading-relaxed">
+              {liveError}
+            </p>
+          </div>
+        )}
 
         {/* Live Code Ingestion Receipt if available */}
         {liveAnalysisResult ? (
@@ -114,76 +169,133 @@ export const AnalysisResultsView: React.FC<AnalysisResultsViewProps> = ({
           </div>
         ) : null}
 
-        {/* Honest Module Status Box */}
-        <section className="bg-white border border-slate-200 rounded-lg p-8 shadow-2xs text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
-            <Clock className="w-6 h-6" />
-          </div>
+        {/* If live SonarQube analysis succeeded, render real results */}
+        {hasLiveSonar && liveAnalysisResult?.sonarqube ? (
+          <div className="space-y-6">
+            <SonarQubeSection
+              data={liveAnalysisResult.sonarqube}
+              analysisMode="live_fastapi"
+              liveSonarData={liveAnalysisResult.sonarqube}
+              onSelectLine={onSelectLine}
+              onRunAnalysis={onRunAnalysis}
+            />
 
-          <div className="space-y-1.5 max-w-lg mx-auto">
-            <h3 className="text-base font-bold text-slate-900 uppercase tracking-wide">
-              NO LIVE RESULTS AVAILABLE
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Live automated analysis results will appear here once the respective engine services are connected. 
-              The application does not invent clean ratings or synthetic issues.
-            </p>
+            {/* Modules Status Cards with clear state distinction */}
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-2">
+              <span className="font-bold text-slate-800 block text-xs uppercase tracking-wide">
+                Analysis Modules Status:
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 font-mono text-[11px]">
+                <div className="bg-white p-2.5 rounded border border-emerald-200 bg-emerald-50/20">
+                  <span className="text-slate-400 block text-[10px]">SONARQUBE</span>
+                  <span className="font-bold text-emerald-700">REAL RESULTS</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">Live metrics displayed</span>
+                </div>
+                <div className="bg-white p-2.5 rounded border border-slate-200">
+                  <span className="text-slate-400 block text-[10px]">LLM CODE REVIEW</span>
+                  <span className="font-bold text-slate-600">NOT IMPLEMENTED YET</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">No fake metrics</span>
+                </div>
+                <div className="bg-white p-2.5 rounded border border-slate-200">
+                  <span className="text-slate-400 block text-[10px]">DEFECT PREDICTION</span>
+                  <span className="font-bold text-slate-600">NOT IMPLEMENTED YET</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">No fake probabilities</span>
+                </div>
+                <div className="bg-white p-2.5 rounded border border-slate-200">
+                  <span className="text-slate-400 block text-[10px]">SHAP / XAI</span>
+                  <span className="font-bold text-slate-600">NOT IMPLEMENTED YET</span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">No fake Shapley values</span>
+                </div>
+              </div>
+            </div>
           </div>
+        ) : (
+          /* When no live analysis results have been run yet or SonarQube produced diagnostic */
+          <section className="bg-white border border-slate-200 rounded-lg p-8 shadow-2xs text-center space-y-4">
+            <div className="w-12 h-12 rounded-full bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center mx-auto">
+              <Clock className="w-6 h-6" />
+            </div>
 
-          <div className="max-w-md mx-auto p-4 bg-slate-50 rounded-lg border border-slate-200 text-left text-xs space-y-2.5">
-            <span className="font-bold text-slate-800 block text-[11px] uppercase tracking-wider">
-              The following analysis modules are currently under development:
-            </span>
-            <ul className="space-y-2 text-slate-700 font-medium">
-              <li className="flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  SonarQube static analysis
-                </span>
-                <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                  IN DEVELOPMENT
-                </span>
-              </li>
-              <li className="flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  LLM semantic code review
-                </span>
-                <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                  IN DEVELOPMENT
-                </span>
-              </li>
-              <li className="flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                  ML defect prediction
-                </span>
-                <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                  NOT IMPLEMENTED
-                </span>
-              </li>
-              <li className="flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                  SHAP explainability
-                </span>
-                <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                  NOT IMPLEMENTED
-                </span>
-              </li>
-            </ul>
-          </div>
+            <div className="space-y-1.5 max-w-lg mx-auto">
+              <h3 className="text-base font-bold text-slate-900 uppercase tracking-wide">
+                {liveAnalysisResult?.sonarqube_error ? 'LIVE SONARQUBE EXECUTION NOTICE' : 'READY FOR LIVE ANALYSIS'}
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                SonarQube Static Analysis is implemented. Run Live Analysis to generate results from the local SonarQube server at http://localhost:9000.
+              </p>
+            </div>
 
-          <div className="pt-2">
-            <button
-              onClick={onNavigateToCodeReview}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-medium transition-colors"
-            >
-              <FileCode2 className="w-4 h-4" />
-              <span>Go to Code Review Workspace</span>
-            </button>
-          </div>
-        </section>
+            {liveAnalysisResult?.sonarqube_error && (
+              <div className="max-w-md mx-auto p-3 bg-rose-50 border border-rose-200 rounded-lg text-left text-xs text-rose-800 space-y-1">
+                <span className="font-bold block">SonarQube Engine Diagnostic:</span>
+                <p className="font-mono text-[11px] break-words">{liveAnalysisResult.sonarqube_error}</p>
+              </div>
+            )}
+
+            <div className="max-w-md mx-auto p-4 bg-slate-50 rounded-lg border border-slate-200 text-left text-xs space-y-2.5">
+              <span className="font-bold text-slate-800 block text-[11px] uppercase tracking-wider">
+                Module Implementation Status:
+              </span>
+              <ul className="space-y-2 text-slate-700 font-medium">
+                <li className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    SonarQube static analysis
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    IMPLEMENTED
+                  </span>
+                </li>
+                <li className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                    LLM semantic code review
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                    NOT IMPLEMENTED YET
+                  </span>
+                </li>
+                <li className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                    ML defect prediction
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                    NOT IMPLEMENTED YET
+                  </span>
+                </li>
+                <li className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                    SHAP explainability
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                    NOT IMPLEMENTED YET
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="pt-2 flex items-center justify-center gap-2">
+              {onRunAnalysis && (
+                <button
+                  onClick={onRunAnalysis}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-medium transition-colors"
+                >
+                  <Server className="w-4 h-4" />
+                  <span>Run Live Analysis</span>
+                </button>
+              )}
+              <button
+                onClick={onNavigateToCodeReview}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-medium transition-colors"
+              >
+                <FileCode2 className="w-4 h-4" />
+                <span>Go to Code Review Workspace</span>
+              </button>
+            </div>
+          </section>
+        )}
       </div>
     );
   }

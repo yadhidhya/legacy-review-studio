@@ -58,17 +58,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badgeColor: 'bg-amber-900/60 text-amber-200 border border-amber-800'
     },
     {
+      id: 'sonarqube',
+      label: 'SonarQube Analysis',
+      icon: Layers,
+      badge: isLive ? 'Implemented' : 'SonarWay',
+      badgeColor: isLive ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-amber-900/60 text-amber-200 border border-amber-800'
+    },
+    {
+      id: 'llm-review',
+      label: 'LLM Semantic Review',
+      icon: Sparkles,
+      badge: isLive ? 'Not Implemented' : 'Defects4J',
+      badgeColor: isLive ? 'bg-slate-800 text-slate-400' : 'bg-amber-900/60 text-amber-200 border border-amber-800'
+    },
+    {
       id: 'defect-prediction',
       label: 'Defect Prediction',
       icon: Activity,
-      badge: isLive ? 'Pending' : `${(defectProbability * 100).toFixed(0)}% Demo`,
+      badge: isLive ? 'Not Implemented' : `${(defectProbability * 100).toFixed(0)}% Demo`,
       badgeColor: isLive ? 'bg-slate-800 text-slate-400' : 'bg-amber-900/60 text-amber-200 border border-amber-800'
     },
     {
       id: 'explainability',
       label: 'Explainability (XAI)',
       icon: Network,
-      badge: isLive ? 'Pending' : 'Demo SHAP',
+      badge: isLive ? 'Not Implemented' : 'Demo SHAP',
       badgeColor: isLive ? 'bg-slate-800 text-slate-400' : 'bg-amber-900/60 text-amber-200 border border-amber-800'
     },
     {

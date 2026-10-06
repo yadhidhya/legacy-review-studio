@@ -72,6 +72,19 @@ class SonarQubeResultSchema(BaseModel):
     cognitiveComplexity: int
     issues: List[SonarIssueSchema]
     integration_note: Optional[str] = None
+    projectKey: Optional[str] = None
+    serverUrl: Optional[str] = None
+    dashboardUrl: Optional[str] = None
+    executionTimeSeconds: Optional[float] = None
+
+class SonarQubeStatusResponse(BaseModel):
+    server_url: str
+    is_online: bool
+    server_version: Optional[str] = None
+    auth_configured: bool
+    scanner_detected: bool
+    scanner_type: Optional[str] = None
+    status_message: str
 
 class LlmPatchSchema(BaseModel):
     originalSnippet: str
@@ -149,6 +162,7 @@ class AnalysisResponse(BaseModel):
     services_status: Dict[str, str]
     message: str
     sonarqube: Optional[SonarQubeResultSchema] = None
+    sonarqube_error: Optional[str] = None
     llmReview: Optional[LlmReviewResultSchema] = None
     defectPrediction: Optional[DefectPredictionResultSchema] = None
     xai: Optional[XaiExplanationResultSchema] = None

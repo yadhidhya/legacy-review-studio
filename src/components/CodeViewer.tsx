@@ -90,9 +90,9 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
     }
   };
 
-  // Map issues to lines (Only in benchmark_demo mode, unless live sonar returns real issues)
-  const activeIssues = analysisMode === 'benchmark_demo' ? sonarIssues : [];
-  const activeFindings = analysisMode === 'benchmark_demo' ? llmFindings : [];
+  // Map issues to lines (In live_fastapi mode, display real returned issues; in benchmark mode, display demo issues)
+  const activeIssues = sonarIssues;
+  const activeFindings = llmFindings;
 
   const getLineIssues = (lineNum: number) => {
     return activeIssues.filter(i => i.line === lineNum);

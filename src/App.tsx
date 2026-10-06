@@ -38,6 +38,8 @@ import { TopHeader } from './components/TopHeader';
 import { DashboardView } from './components/DashboardView';
 import { CodeReviewView } from './components/CodeReviewView';
 import { AnalysisResultsView } from './components/AnalysisResultsView';
+import { SonarQubeSection } from './components/SonarQubeSection';
+import { LlmReviewSection } from './components/LlmReviewSection';
 import { DefectPredictionView } from './components/DefectPredictionView';
 import { ExplainabilityView } from './components/ExplainabilityView';
 import { HistoryView } from './components/HistoryView';
@@ -59,6 +61,7 @@ export default function App() {
   const [analysisMode, setAnalysisMode] = useState<'live_fastapi' | 'benchmark_demo'>('live_fastapi');
   const [isBackendOnline, setIsBackendOnline] = useState<boolean>(false);
   const [liveAnalysisResult, setLiveAnalysisResult] = useState<LiveAnalysisResult | null>(null);
+  const [liveAnalysisError, setLiveAnalysisError] = useState<string | null>(null);
 
   // Navigation: 'dashboard' | 'code-review' | 'results' | 'defect-prediction' | 'explainability' | 'history' | 'reports' | 'settings'
   const [activeTab, setActiveTab] = useState<string>('dashboard');
@@ -81,6 +84,7 @@ export default function App() {
 
   // Modals state
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
   const [isCitationOpen, setIsCitationOpen] = useState(false);
   const [isMethodologyOpen, setIsMethodologyOpen] = useState(false);
 
@@ -213,44 +217,65 @@ export default function App() {
     setIsAnalyzing(false);
 
     if (analysisMode === 'live_fastapi') {
-      // Execute live analysis via FastAPI
-      const res = await apiService.analyzeCode({
-        source_code: currentCode,
-        filename: currentFilename,
-        language: currentLanguage,
-        project_name: projectName
-      });
-
-      if (res.success && res.data) {
-        const liveData: LiveAnalysisResult = res.data;
-        setLiveAnalysisResult(liveData);
-
-        const newHistoryItem: AnalysisHistoryItem = {
-          id: liveData.analysis_id,
-          benchmarkId: '',
-          projectName,
+      setIsLoadingAnalysis(true);
+      setLiveAnalysisError(null);
+      try {
+        // Execute live analysis via FastAPI
+        const res = await apiService.analyzeCode({
+          source_code: currentCode,
           filename: currentFilename,
           language: currentLanguage,
-          date: liveData.timestamp,
-          timestamp: Date.now(),
-          mode: 'LIVE_FASTAPI',
-          defectProbability: null,
-          classification: 'PENDING_INTEGRATION',
-          bugsCount: null,
-          vulnerabilitiesCount: null,
-          codeSmellsCount: null,
-          status: 'VALIDATED_CODE_ONLY',
-          linesOfCode: liveData.lines_of_code,
-          stageNote: 'FastAPI validation completed. Downstream analysis engines in development.'
-        };
+          project_name: projectName
+        });
 
-        setHistory((prev) => [newHistoryItem, ...prev]);
-        setActiveTab('results');
-        showToast('Live code validated & ingested by FastAPI backend.');
-        return;
-      } else {
-        showToast(`FastAPI error: ${res.error}`);
-        return;
+        if (res.success && res.data) {
+          const liveData: LiveAnalysisResult = res.data;
+          setLiveAnalysisResult(liveData);
+          setLiveAnalysisError(null);
+
+          const hasSonar = !!liveData.sonarqube;
+          const newHistoryItem: AnalysisHistoryItem = {
+            id: liveData.analysis_id,
+            benchmarkId: '',
+            projectName,
+            filename: currentFilename,
+            language: currentLanguage,
+            date: liveData.timestamp,
+            timestamp: Date.now(),
+            mode: 'LIVE_FASTAPI',
+            defectProbability: null,
+            classification: 'PENDING_INTEGRATION',
+            bugsCount: hasSonar ? liveData.sonarqube!.bugsCount : null,
+            vulnerabilitiesCount: hasSonar ? liveData.sonarqube!.vulnerabilitiesCount : null,
+            codeSmellsCount: hasSonar ? liveData.sonarqube!.codeSmellsCount : null,
+            status: hasSonar 
+              ? (liveData.sonarqube!.qualityGateStatus === 'PASSED' ? 'VERIFIED_CLEAN' : 'QUALITY_GATE_FAILED') 
+              : 'VALIDATED_CODE_ONLY',
+            linesOfCode: liveData.lines_of_code,
+            stageNote: hasSonar 
+              ? `Live SonarQube scan completed: Quality Gate ${liveData.sonarqube!.qualityGateStatus}` 
+              : (liveData.sonarqube_error ? `SonarQube note: ${liveData.sonarqube_error.substring(0, 60)}` : 'FastAPI validation completed. Downstream analysis in development.')
+          };
+
+          setHistory((prev) => [newHistoryItem, ...prev]);
+          setActiveTab('results');
+          if (hasSonar) {
+            showToast(`Live SonarQube analysis completed: ${liveData.sonarqube!.qualityGateStatus}`);
+          } else if (liveData.sonarqube_error) {
+            showToast(`SonarQube note: ${liveData.sonarqube_error.substring(0, 60)}`);
+          } else {
+            showToast('Live code validated & ingested by FastAPI backend.');
+          }
+          return;
+        } else {
+          setLiveAnalysisError(res.error || 'Failed to complete analysis on FastAPI backend');
+          showToast(`FastAPI error: ${res.error}`);
+          return;
+        }
+      } catch (err: any) {
+        setLiveAnalysisError(err?.message || 'Unexpected error communicating with analysis backend');
+      } finally {
+        setIsLoadingAnalysis(false);
       }
     }
 
@@ -386,16 +411,48 @@ export default function App() {
               currentBenchmark={currentBenchmark}
               analysisMode={analysisMode}
               liveAnalysisResult={liveAnalysisResult}
+              isLoading={isLoadingAnalysis}
+              liveError={liveAnalysisError}
+              onRunAnalysis={handleStartAnalysisTrigger}
               onSelectLine={handleSelectLineInEditor}
               onApplyPatch={handleApplyPatch}
               onNavigateToCodeReview={() => setActiveTab('code-review')}
             />
           )}
 
+          {activeTab === 'sonarqube' && (
+            <div className="space-y-6">
+              <SonarQubeSection
+                data={analysisMode === 'live_fastapi' && liveAnalysisResult?.sonarqube ? liveAnalysisResult.sonarqube : currentBenchmark.sonarqube}
+                analysisMode={analysisMode}
+                onSelectLine={handleSelectLineInEditor}
+                liveSonarData={liveAnalysisResult?.sonarqube}
+                liveSonarError={liveAnalysisResult?.sonarqube_error || (liveAnalysisError ? liveAnalysisError : null)}
+                isLoading={isLoadingAnalysis}
+                onRunAnalysis={handleStartAnalysisTrigger}
+              />
+            </div>
+          )}
+
+          {activeTab === 'llm-review' && (
+            <div className="space-y-6">
+              <LlmReviewSection
+                data={analysisMode === 'live_fastapi' && liveAnalysisResult?.llmReview ? liveAnalysisResult.llmReview : currentBenchmark.llmReview}
+                analysisMode={analysisMode}
+                onSelectLine={handleSelectLineInEditor}
+                onApplyPatch={handleApplyPatch}
+                liveLlmData={liveAnalysisResult?.llmReview}
+                isLoading={isLoadingAnalysis}
+              />
+            </div>
+          )}
+
           {activeTab === 'defect-prediction' && (
             <DefectPredictionView
               currentBenchmark={currentBenchmark}
               analysisMode={analysisMode}
+              liveDefectData={liveAnalysisResult?.defectPrediction}
+              isLoading={isLoadingAnalysis}
             />
           )}
 
@@ -403,6 +460,8 @@ export default function App() {
             <ExplainabilityView
               currentBenchmark={currentBenchmark}
               analysisMode={analysisMode}
+              liveXaiData={liveAnalysisResult?.xai}
+              isLoading={isLoadingAnalysis}
               onSelectLine={handleSelectLineInEditor}
               onNavigateToCodeReview={() => setActiveTab('code-review')}
             />

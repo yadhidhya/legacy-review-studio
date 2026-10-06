@@ -11,7 +11,8 @@ from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from config import settings
 from schemas.analysis_schema import HealthResponse
-from routers import analysis
+from routers import analysis, sonarqube
+from services.sonarqube_service import sonarqube_service
 
 app_start_time = time.time()
 
@@ -32,8 +33,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount Analysis Router
+# Mount Routers
 app.include_router(analysis.router, prefix=settings.API_PREFIX)
+app.include_router(sonarqube.router, prefix=settings.API_PREFIX)
 
 @app.get(
     "/api/health",
@@ -44,6 +46,14 @@ app.include_router(analysis.router, prefix=settings.API_PREFIX)
     description="Returns backend service operational health, version, uptime, and integration readiness."
 )
 async def health_check():
+    sq_status = await sonarqube_service.get_status_summary()
+    if sq_status.is_online and sq_status.scanner_detected:
+        sq_readiness = f"online (v{sq_status.server_version or 'detected'})"
+    elif sq_status.is_online:
+        sq_readiness = "server_online (scanner_missing)"
+    else:
+        sq_readiness = f"offline ({settings.SONARQUBE_URL} unreachable)"
+
     return HealthResponse(
         status="ok",
         service=settings.PROJECT_NAME,
@@ -52,7 +62,7 @@ async def health_check():
         services_readiness={
             "api_server": "online",
             "code_validation": "ready",
-            "sonarqube_scanner": "in_development (server connection pending)",
+            "sonarqube_scanner": sq_readiness,
             "llm_engine": "in_development (API key binding pending)",
             "ml_defect_classifier": "not_implemented (trained model artifact pending)",
             "xai_shap_engine": "not_implemented (TreeSHAP binding pending)"

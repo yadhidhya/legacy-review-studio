@@ -106,6 +106,34 @@ export class ApiService {
       };
     }
   }
+
+  /**
+   * Fetches real-time status of local/remote SonarQube server and scanner detection.
+   */
+  async getSonarQubeStatus(): Promise<{ success: boolean; data?: any; error?: string }> {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+      const response = await fetch(`${this.baseUrl}/api/sonarqube/status`, {
+        signal: controller.signal,
+        headers: { 'Accept': 'application/json' }
+      });
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        return { success: false, error: `Backend returned status ${response.status}` };
+      }
+
+      const data = await response.json();
+      return { success: true, data };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: `Could not reach SonarQube status endpoint: ${err.message}`
+      };
+    }
+  }
 }
 
 export const apiService = new ApiService();
