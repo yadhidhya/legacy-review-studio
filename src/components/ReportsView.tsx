@@ -158,7 +158,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
               <div className="py-2 flex items-center justify-between">
                 <span>SonarQube Static Analysis</span>
-                <span className="font-mono font-bold text-amber-700">IN DEVELOPMENT</span>
+                <span className="font-mono font-bold text-emerald-700">IMPLEMENTED</span>
               </div>
               <div className="py-2 flex items-center justify-between">
                 <span>LLM Semantic Code Review</span>
