@@ -1,5 +1,6 @@
 import sys
 import os
+import logging
 import time
 import uuid
 from datetime import datetime
@@ -17,6 +18,7 @@ from services.xai_service import xai_service
 from config import settings
 
 router = APIRouter(prefix="/analyze", tags=["Analysis"])
+logger = logging.getLogger(__name__)
 
 @router.post(
     "", 
@@ -43,7 +45,9 @@ async def analyze_code(request: AnalyzeRequest):
                     project_name=request.project_name
                 )
             except Exception as sq_err:
-                sonar_err_msg = str(sq_err)
+                detail = str(sq_err).strip() or "No additional error details were provided."
+                sonar_err_msg = f"{type(sq_err).__name__}: {detail}"
+                logger.exception("SonarQube analysis failed for %s", request.filename)
 
         # 2. LLM semantic review (only if live API is enabled)
         llm_result = None

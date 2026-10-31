@@ -28,6 +28,7 @@ class Settings:
     # SonarQube configuration
     SONARQUBE_URL: str = os.getenv("SONARQUBE_URL", "http://localhost:9000").rstrip("/")
     SONARQUBE_TOKEN: str = os.getenv("SONARQUBE_TOKEN", "")
+    SONARQUBE_PROJECT_KEY: str = os.getenv("SONARQUBE_PROJECT_KEY", "").strip()
     SONAR_SCANNER_BIN: str = os.getenv("SONAR_SCANNER_BIN", "sonar-scanner.bat" if os.name == "nt" else "sonar-scanner")
     SONARQUBE_TIMEOUT_SECONDS: int = int(os.getenv("SONARQUBE_TIMEOUT_SECONDS", "60"))
     
