@@ -1,141 +1,138 @@
-import React, { useState } from 'react';
-import { X, Copy, Check, Download, Printer, BookOpen } from 'lucide-react';
-import { BenchmarkCase } from '../types';
+import { useState } from 'react';
+import { BookOpen, Copy, Download, ExternalLink, X } from 'lucide-react';
+import type { BenchmarkCase } from '../types';
 
 interface CitationModalProps {
   isOpen: boolean;
-  benchmark: BenchmarkCase;
+  benchmark?: BenchmarkCase;
   onClose: () => void;
 }
 
-export const CitationModal: React.FC<CitationModalProps> = ({
-  isOpen,
-  benchmark,
-  onClose
-}) => {
-  const [copiedFormat, setCopiedFormat] = useState<string | null>(null);
+const references = [
+  {
+    id: 'line-dp',
+    label: 'LINE-DP dataset paper',
+    role: 'The project uses the file-level portion of the LINE-DP dataset to train and evaluate its Java classifier.',
+    url: 'https://doi.org/10.1109/TSE.2020.3023177',
+    resource: {
+      label: 'File-level dataset at the training revision',
+      url: 'https://github.com/awsm-research/line-level-defect-prediction/tree/17a0f1c23218df9350983cf1193bc433cedaefe7/Dataset/File-level',
+    },
+    citation: 'S. Wattanakriengkrai, P. Thongtanunam, C. Tantithamthavorn, H. Hata, and K. Matsumoto, “Predicting Defective Lines Using a Model-Agnostic Technique,” IEEE Transactions on Software Engineering, vol. 48, no. 5, pp. 1480–1496, May 2022. doi: 10.1109/TSE.2020.3023177.',
+    bibtex: `@article{wattanakriengkrai2022linedp,
+  author = {Wattanakriengkrai, Supatsara and Thongtanunam, Patanamon and Tantithamthavorn, Chakkrit and Hata, Hideaki and Matsumoto, Kenichi},
+  title = {Predicting Defective Lines Using a Model-Agnostic Technique},
+  journal = {IEEE Transactions on Software Engineering},
+  year = {2022},
+  volume = {48},
+  number = {5},
+  pages = {1480--1496},
+  doi = {10.1109/TSE.2020.3023177}
+}`,
+  },
+  {
+    id: 'shap',
+    label: 'SHAP method paper',
+    role: 'The project uses SHAP LinearExplainer to explain its Java model scores at file level.',
+    url: 'https://papers.nips.cc/paper_files/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html',
+    resource: {
+      label: 'LinearExplainer documentation',
+      url: 'https://shap.readthedocs.io/en/latest/generated/shap.LinearExplainer.html',
+    },
+    citation: 'S. M. Lundberg and S.-I. Lee, “A Unified Approach to Interpreting Model Predictions,” Advances in Neural Information Processing Systems, vol. 30, 2017.',
+    bibtex: `@inproceedings{lundberg2017shap,
+  author = {Lundberg, Scott M. and Lee, Su-In},
+  title = {A Unified Approach to Interpreting Model Predictions},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume = {30},
+  year = {2017}
+}`,
+  },
+];
 
-  if (!isOpen) return null;
+function CitationContent({ benchmark }: Pick<CitationModalProps, 'benchmark'>) {
+  const [copyMessage, setCopyMessage] = useState('');
 
-  const bibtex = `@article{se_defect_review_2026,
-  title = {AI-Assisted Code Review and Just-In-Time Defect Prediction: Bridging Static Analysis, Large Language Models, and Explainable AI},
-  author = {Shaik, Y. and Collaborators},
-  journal = {IEEE Transactions on Software Engineering (TSE)},
-  volume = {52},
-  number = {4},
-  pages = {812--835},
-  year = {2026},
-  publisher = {IEEE Computer Society},
-  doi = {10.1109/TSE.2026.3382910}
-}`;
+  async function copyReference(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyMessage(`Copied ${label}.`);
+    } catch {
+      setCopyMessage('The clipboard is unavailable. Select the reference text to copy it manually.');
+    }
+  }
 
-  const ieeeCitation = `Y. Shaik et al., "AI-Assisted Code Review and Just-In-Time Defect Prediction: Bridging Static Analysis, Large Language Models, and Explainable AI," IEEE Transactions on Software Engineering, vol. 52, no. 4, pp. 812-835, 2026, doi: 10.1109/TSE.2026.3382910.`;
-
-  const apaCitation = `Shaik, Y., et al. (2026). AI-Assisted Code Review and Just-In-Time Defect Prediction: Bridging Static Analysis, Large Language Models, and Explainable AI. IEEE Transactions on Software Engineering, 52(4), 812–835. https://doi.org/10.1109/TSE.2026.3382910`;
-
-  const copyToClipboard = (text: string, format: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedFormat(format);
-    setTimeout(() => setCopiedFormat(null), 2000);
-  };
-
-  const handleDownloadJson = () => {
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(benchmark, null, 2));
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `${benchmark.id}-evaluation-artifact.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-  };
+  const demoJson = benchmark
+    ? 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(benchmark, null, 2))
+    : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-indigo-600" />
-            <h3 className="text-base font-bold text-slate-900">
-              Academic Citation & Evaluation Artifacts
-            </h3>
+    <div className="p-5 space-y-4 text-sm leading-relaxed">
+      <p>Use these references to credit the dataset and explanation method used in Legacy Review Studio.</p>
+      {references.map(reference => (
+        <section key={reference.id} className="panel space-y-3 p-4" aria-label={reference.label}>
+          <h3 className="font-semibold">{reference.label}</h3>
+          <p>{reference.role}</p>
+          <p className="[overflow-wrap:anywhere]">{reference.citation}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <a className="link" href={reference.url} target="_blank" rel="noopener noreferrer">
+              View paper <ExternalLink size={14} aria-hidden="true" />
+            </a>
+            <a className="link" href={reference.resource.url} target="_blank" rel="noopener noreferrer">
+              {reference.resource.label} <ExternalLink size={14} aria-hidden="true" />
+            </a>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-6 text-xs">
-          {/* BibTeX Section */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-900 uppercase font-mono text-[11px]">
-                BibTeX Citation
-              </span>
-              <button
-                onClick={() => copyToClipboard(bibtex, 'bibtex')}
-                className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium"
-              >
-                {copiedFormat === 'bibtex' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedFormat === 'bibtex' ? 'Copied' : 'Copy BibTeX'}</span>
-              </button>
-            </div>
-            <pre className="p-3 bg-slate-900 text-slate-200 rounded-lg font-mono text-[11px] overflow-x-auto leading-relaxed">
-              {bibtex}
-            </pre>
+          <details>
+            <summary className="cursor-pointer">BibTeX</summary>
+            <pre className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-xs">{reference.bibtex}</pre>
+          </details>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="secondary" onClick={() => void copyReference(reference.citation, `${reference.label} citation`)}>
+              <Copy size={14} aria-hidden="true" /> Copy IEEE
+            </button>
+            <button type="button" className="secondary" onClick={() => void copyReference(reference.bibtex, `${reference.label} BibTeX`)}>
+              <Copy size={14} aria-hidden="true" /> Copy BibTeX
+            </button>
           </div>
-
-          {/* IEEE Format */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-900 uppercase font-mono text-[11px]">
-                IEEE Standard Reference
-              </span>
-              <button
-                onClick={() => copyToClipboard(ieeeCitation, 'ieee')}
-                className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-medium"
-              >
-                {copiedFormat === 'ieee' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedFormat === 'ieee' ? 'Copied' : 'Copy IEEE'}</span>
-              </button>
-            </div>
-            <p className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 leading-relaxed font-sans">
-              {ieeeCitation}
-            </p>
-          </div>
-
-          {/* Export Actions */}
-          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="font-semibold text-slate-800 block text-xs">
-                Export Benchmark JSON Artifact
-              </span>
-              <span className="text-slate-500 text-[11px]">
-                Includes full AST metrics, SonarQube rule violations, LLM patches, and TreeSHAP weights.
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleDownloadJson}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 text-white rounded-md hover:bg-slate-800 font-medium transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download JSON</span>
-              </button>
-              <button
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-md font-medium transition-colors"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Report</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+        </section>
+      ))}
+      {copyMessage && <p role="status">{copyMessage}</p>}
+      {benchmark && (
+        <section className="panel space-y-2 p-4">
+          <h3 className="font-semibold">Benchmark Demo export</h3>
+          <p>Download the selected prewritten example as JSON. The file contains sample data for the interface.</p>
+          <a href={demoJson} download={`${benchmark.id}-benchmark-demo.json`} className="secondary w-fit">
+            <Download size={14} aria-hidden="true" /> Download demo JSON
+          </a>
+        </section>
+      )}
     </div>
   );
-};
+}
+
+export function CitationModal({ isOpen, benchmark, onClose }: CitationModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="citation-title"
+        onKeyDown={event => { if (event.key === 'Escape') onClose(); }}
+        className="panel w-full max-w-2xl max-h-[90dvh] overflow-y-auto shadow-2xl"
+      >
+        <div className="section-head flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BookOpen size={20} aria-hidden="true" />
+            <h2 id="citation-title">Research references</h2>
+          </div>
+          <button type="button" autoFocus className="secondary" aria-label="Close references" onClick={onClose}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+        <CitationContent benchmark={benchmark} />
+      </section>
+    </div>
+  );
+}

@@ -13,6 +13,7 @@ import uuid
 import shutil
 import tempfile
 import asyncio
+import subprocess
 import time
 import json
 import base64
@@ -41,6 +42,7 @@ class SonarQubeService:
     def __init__(self):
         self.server_url = settings.SONARQUBE_URL
         self.token = settings.SONARQUBE_TOKEN
+        self.project_key = settings.SONARQUBE_PROJECT_KEY
         self.scanner_bin = settings.SONAR_SCANNER_BIN
         self.timeout_seconds = settings.SONARQUBE_TIMEOUT_SECONDS
 
@@ -177,6 +179,50 @@ class SonarQubeService:
                 "error": f"Connection check failed: {str(e)}"
             }
 
+    async def _wait_for_compute_engine_task(
+        self,
+        ce_task_id: Optional[str],
+        timeout_seconds: float = 60.0
+    ) -> None:
+        if not ce_task_id:
+            raise RuntimeError(
+                "SonarScanner completed without a ceTaskId in .scannerwork/report-task.txt."
+            )
+
+        poll_start = time.monotonic()
+        while time.monotonic() - poll_start < timeout_seconds:
+            code, body = await self._http_get(
+                f"{self.server_url}/api/ce/task?id={ce_task_id}",
+                timeout=10.0
+            )
+            if code != 200:
+                raise RuntimeError(
+                    f"SonarQube Compute Engine task request failed with HTTP {code}: {body[:300]}"
+                )
+            try:
+                task_data = json.loads(body)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError("SonarQube returned invalid Compute Engine task JSON.") from exc
+
+            task_info = task_data.get("task", {})
+            task_status = task_info.get("status")
+            if task_status == "SUCCESS":
+                return
+            if task_status in ("FAILED", "CANCELED"):
+                message = task_info.get("errorMessage") or task_status
+                raise RuntimeError(f"SonarQube Compute Engine task failed: {message}")
+            if task_status not in ("PENDING", "IN_PROGRESS"):
+                raise RuntimeError(
+                    f"SonarQube returned unexpected Compute Engine task status: {task_status!r}"
+                )
+
+            await asyncio.sleep(1.0)
+
+        raise RuntimeError(
+            f"SonarQube Compute Engine task {ce_task_id} did not complete "
+            f"within {timeout_seconds:g} seconds."
+        )
+
     async def get_status_summary(self) -> SonarQubeStatusResponse:
         """
         Returns full diagnostic status for the SonarQube subsystem.
@@ -241,7 +287,7 @@ class SonarQubeService:
 
         # 3. Create temporary analysis directory and source file
         temp_dir = tempfile.mkdtemp(prefix="sonarqube_analysis_")
-        project_key = f"audit_{uuid.uuid4().hex[:12]}"
+        project_key = self.project_key or f"audit_{uuid.uuid4().hex[:12]}"
 
         try:
             # Write source code to file preserving original filename structure
@@ -304,25 +350,22 @@ class SonarQubeService:
             else:
                 exec_cmd = scanner_args
 
-            proc = await asyncio.create_subprocess_exec(
-                *exec_cmd,
-                cwd=temp_dir,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-
             try:
-                stdout_data, stderr_data = await asyncio.wait_for(
-                    proc.communicate(),
-                    timeout=float(self.timeout_seconds)
+                proc = await asyncio.to_thread(
+                    subprocess.run,
+                    exec_cmd,
+                    cwd=temp_dir,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    timeout=float(self.timeout_seconds),
+                    check=False
                 )
-            except asyncio.TimeoutError:
-                proc.kill()
+            except subprocess.TimeoutExpired:
                 raise RuntimeError(f"SonarScanner execution timed out after {self.timeout_seconds} seconds.")
 
             if proc.returncode != 0:
-                stdout_err = stdout_data.decode("utf-8", errors="replace")[-600:]
-                stderr_err = stderr_data.decode("utf-8", errors="replace")[-600:]
+                stdout_err = (proc.stdout or b"").decode("utf-8", errors="replace")[-600:]
+                stderr_err = (proc.stderr or b"").decode("utf-8", errors="replace")[-600:]
                 raise RuntimeError(
                     f"SonarScanner exited with code {proc.returncode}. Output:\n{stdout_err}\n{stderr_err}"
                 )
@@ -341,43 +384,27 @@ class SonarQubeService:
                         elif line.startswith("dashboardUrl="):
                             dashboard_url = line.split("=", 1)[1].strip()
 
-            # 6. Poll SonarQube server until Compute Engine task is complete
-            poll_start = time.time()
-            while time.time() - poll_start < 60.0:
-                if ce_task_id:
-                    code, body = await self._http_get(f"{self.server_url}/api/ce/task?id={ce_task_id}", timeout=10.0)
-                    if code == 200:
-                        task_data = json.loads(body)
-                        task_info = task_data.get("task", {})
-                        task_status = task_info.get("status")
-                        if task_status == "SUCCESS":
-                            break
-                        elif task_status in ["FAILED", "CANCELED"]:
-                            err_msg = task_info.get("errorMessage", task_status)
-                            raise RuntimeError(f"SonarQube Compute Engine task failed on server: {err_msg}")
-                else:
-                    code, body = await self._http_get(f"{self.server_url}/api/ce/component?component={project_key}", timeout=10.0)
-                    if code == 200:
-                        comp_info = json.loads(body)
-                        current_task = comp_info.get("current") or {}
-                        if not comp_info.get("queue") and current_task.get("status") == "SUCCESS":
-                            break
-                        elif current_task.get("status") in ["FAILED", "CANCELED"]:
-                            raise RuntimeError(f"SonarQube Compute Engine task failed: {current_task.get('status')}")
-                await asyncio.sleep(1.0)
+            # 6. Wait for SonarQube to finish processing before reading its results.
+            await self._wait_for_compute_engine_task(ce_task_id)
 
             # 7. Fetch real Quality Gate status
-            qg_status = "PASSED"
             code, body = await self._http_get(f"{self.server_url}/api/qualitygates/project_status?projectKey={project_key}")
-            if code == 200:
-                qg_data = json.loads(body)
-                raw_qg = qg_data.get("projectStatus", {}).get("status", "OK")
-                if raw_qg == "OK":
-                    qg_status = "PASSED"
-                elif raw_qg == "WARN":
-                    qg_status = "WARNING"
-                else:
-                    qg_status = "FAILED"
+            if code != 200:
+                raise RuntimeError(
+                    f"SonarQube Quality Gate request failed with HTTP {code}: {body[:300]}"
+                )
+            qg_data = json.loads(body)
+            raw_qg = qg_data.get("projectStatus", {}).get("status")
+            if raw_qg == "OK":
+                qg_status = "PASSED"
+            elif raw_qg == "WARN":
+                qg_status = "WARNING"
+            elif raw_qg in ("ERROR", "NONE"):
+                qg_status = "FAILED"
+            else:
+                raise RuntimeError(
+                    f"SonarQube returned unexpected Quality Gate status: {raw_qg!r}"
+                )
 
             # 8. Fetch real Component Measures
             metric_keys = (
@@ -389,13 +416,16 @@ class SonarQubeService:
             code, body = await self._http_get(
                 f"{self.server_url}/api/measures/component?component={project_key}&metricKeys={metric_keys}"
             )
+            if code != 200:
+                raise RuntimeError(
+                    f"SonarQube component measures request failed with HTTP {code}: {body[:300]}"
+                )
             
             measures: Dict[str, Any] = {}
-            if code == 200:
-                measures_data = json.loads(body)
-                raw_measures = measures_data.get("component", {}).get("measures", [])
-                for m in raw_measures:
-                    measures[m["metric"]] = m.get("value")
+            measures_data = json.loads(body)
+            raw_measures = measures_data.get("component", {}).get("measures", [])
+            for m in raw_measures:
+                measures[m["metric"]] = m.get("value")
 
             # Parse ratings
             rel_rating = RATING_MAP.get(str(measures.get("reliability_rating", "1.0")), "A")
@@ -408,7 +438,8 @@ class SonarQubeService:
             vulns_count = int(measures.get("vulnerabilities", 0) or 0)
             smells_count = int(measures.get("code_smells", 0) or 0)
             hotspots_count = int(measures.get("security_hotspots", 0) or 0)
-            cyclomatic = int(measures.get("complexity", 1) or 1)
+            raw_complexity = measures.get("complexity")
+            cyclomatic = int(raw_complexity) if raw_complexity not in (None, "") else None
             cognitive = int(measures.get("cognitive_complexity", 1) or 1)
             debt_mins = int(measures.get("sqale_index", 0) or 0)
             debt_ratio = f"{measures.get('sqale_debt_ratio', '0.0')}%"
@@ -420,55 +451,58 @@ class SonarQubeService:
             code, body = await self._http_get(
                 f"{self.server_url}/api/issues/search?componentKeys={project_key}&ps=500"
             )
+            if code != 200:
+                raise RuntimeError(
+                    f"SonarQube issues request failed with HTTP {code}: {body[:300]}"
+                )
             sonar_issues: List[SonarIssueSchema] = []
-            if code == 200:
-                issues_data = json.loads(body)
-                raw_issues = issues_data.get("issues", [])
-                for idx, iss in enumerate(raw_issues):
-                    raw_sev = iss.get("severity", "INFO").upper()
-                    severity = raw_sev if raw_sev in ["BLOCKER", "CRITICAL", "MAJOR", "MINOR", "INFO"] else "INFO"
-                    
-                    raw_type = iss.get("type", "CODE_SMELL").upper()
-                    issue_type = raw_type if raw_type in ["BUG", "VULNERABILITY", "CODE_SMELL", "SECURITY_HOTSPOT"] else "CODE_SMELL"
+            issues_data = json.loads(body)
+            raw_issues = issues_data.get("issues", [])
+            for idx, iss in enumerate(raw_issues):
+                raw_sev = iss.get("severity", "INFO").upper()
+                severity = raw_sev if raw_sev in ["BLOCKER", "CRITICAL", "MAJOR", "MINOR", "INFO"] else "INFO"
+                
+                raw_type = iss.get("type", "CODE_SMELL").upper()
+                issue_type = raw_type if raw_type in ["BUG", "VULNERABILITY", "CODE_SMELL", "SECURITY_HOTSPOT"] else "CODE_SMELL"
 
-                    line_val = iss.get("line") or (iss.get("textRange") or {}).get("startLine") or 1
-                    try:
-                        line_num = max(1, int(line_val))
-                    except (ValueError, TypeError):
-                        line_num = 1
+                line_val = iss.get("line") or (iss.get("textRange") or {}).get("startLine") or 1
+                try:
+                    line_num = max(1, int(line_val))
+                except (ValueError, TypeError):
+                    line_num = 1
 
-                    end_line_val = (iss.get("textRange") or {}).get("endLine")
-                    try:
-                        end_line = int(end_line_val) if end_line_val is not None else None
-                    except (ValueError, TypeError):
-                        end_line = None
+                end_line_val = (iss.get("textRange") or {}).get("endLine")
+                try:
+                    end_line = int(end_line_val) if end_line_val is not None else None
+                except (ValueError, TypeError):
+                    end_line = None
 
-                    rule_id = iss.get("rule", "UnknownRule")
-                    message = iss.get("message", "SonarQube Issue")
-                    effort = iss.get("effort") or iss.get("debt") or "10min"
+                rule_id = iss.get("rule", "UnknownRule")
+                message = iss.get("message", "SonarQube Issue")
+                effort = iss.get("effort") or iss.get("debt") or "10min"
 
-                    # Extract CWE tag if available
-                    cwe_tag = None
-                    for tag in iss.get("tags", []):
-                        if tag.lower().startswith("cwe-") or tag.lower().startswith("cwe"):
-                            cwe_tag = tag.upper()
-                            break
+                # Extract CWE tag if available
+                cwe_tag = None
+                for tag in iss.get("tags", []):
+                    if tag.lower().startswith("cwe-") or tag.lower().startswith("cwe"):
+                        cwe_tag = tag.upper()
+                        break
 
-                    sonar_issues.append(
-                        SonarIssueSchema(
-                            id=iss.get("key", f"sq-{project_key}-{idx}"),
-                            ruleId=rule_id,
-                            title=message,
-                            description=f"SonarQube Rule {rule_id}: {message}",
-                            severity=severity,
-                            type=issue_type,
-                            line=int(line_num),
-                            endLine=end_line,
-                            effort=effort,
-                            cwe=cwe_tag,
-                            remediationNote=f"Review rule documentation in SonarQube ({self.server_url}/coding_rules?open={rule_id}) to remediate."
-                        )
+                sonar_issues.append(
+                    SonarIssueSchema(
+                        id=iss.get("key", f"sq-{project_key}-{idx}"),
+                        ruleId=rule_id,
+                        title=message,
+                        description=f"SonarQube Rule {rule_id}: {message}",
+                        severity=severity,
+                        type=issue_type,
+                        line=int(line_num),
+                        endLine=end_line,
+                        effort=effort,
+                        cwe=cwe_tag,
+                        remediationNote=f"Review rule documentation in SonarQube ({self.server_url}/coding_rules?open={rule_id}) to remediate."
                     )
+                )
 
             execution_time = round(time.time() - start_time, 2)
 

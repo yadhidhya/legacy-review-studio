@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "featureVersion": "java-static-v1",
+  "datasetStatus": "labeled_dataset",
+  "datasetName": "LINE-DP Java file-level benchmark",
+  "datasetSha256": "0bd9f96a5f82f276cf24a6ca5bc30bf2980acdac8f378d24ab5087b0709a5333",
+  "trainingRows": 25128,
+  "modelName": "Java logistic regression v2",
+  "weights": {
+    "linesOfCode": 0.000053221031819043213,
+    "blankLines": 0.0009294162528377821,
+    "commentLines": 0.002760233875977225,
+    "branches": 0.001091261745892891,
+    "loops": -0.011592437114674092,
+    "methods": -0.002000344084027716,
+    "maxBraceDepth": 0.3388928460541428,
+    "exceptionHandlers": 0.007575667420122611,
+    "numericLiterals": -2.411903854423349e-6
+  },
+  "intercept": -3.845690384037429,
+  "datasetRevision": "17a0f1c23218df9350983cf1193bc433cedaefe7",
+  "featureOrder": [
+    "linesOfCode",
+    "blankLines",
+    "commentLines",
+    "branches",
+    "loops",
+    "methods",
+    "maxBraceDepth",
+    "exceptionHandlers",
+    "numericLiterals"
+  ],
+  "backgroundMean": [
+    154.80201368990768,
+    33.34288443170965,
+    75.09093441579115,
+    13.045248328557784,
+    1.9402260426615727,
+    11.322429162687042,
+    3.51098376313276,
+    1.3869786692136263,
+    26.53207577204712
+  ],
+  "evaluation": {
+    "testProjects": [
+      "camel",
+      "hive",
+      "lucene"
+    ],
+    "testRows": 23572,
+    "threshold": 0.13042459497567505,
+    "metrics": {
+      "rocAuc": 0.7124779946287173,
+      "averagePrecision": 0.1659203514817959,
+      "brierScore": 0.05187940018738566,
+      "precision": 0.1361228813559322,
+      "recall": 0.3885109599395314,
+      "f1": 0.20160815846244362
+    }
+  }
+}

@@ -217,7 +217,7 @@ export const SonarQubeSection: React.FC<SonarQubeSectionProps> = ({
               </div>
               <div className="p-3 bg-slate-50 rounded border border-slate-100">
                 <span className="text-[10px] text-slate-500 block uppercase font-mono">Cyclomatic</span>
-                <span className="text-base font-bold font-mono text-slate-800 mt-1 block">{activeLiveData.cyclomaticComplexity}</span>
+                <span className="text-base font-bold font-mono text-slate-800 mt-1 block">{activeLiveData.cyclomaticComplexity ?? 'Unavailable'}</span>
               </div>
               <div className="p-3 bg-slate-50 rounded border border-slate-100">
                 <span className="text-[10px] text-slate-500 block uppercase font-mono">Cognitive</span>

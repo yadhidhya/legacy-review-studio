@@ -23,7 +23,7 @@ interface CodeViewerProps {
   lineSaliency?: Record<number, number>;
   selectedLine?: number | null;
   sonarIssues?: SonarIssue[];
-  llmFindings?: LlmFinding[];
+  llmFindings?: ReadonlyArray<{ title: string; lines: readonly number[] }>;
   onCodeChange: (newCode: string) => void;
   onLanguageChange: (lang: SupportedLanguage) => void;
   onFileUpload: (file: File) => void;
@@ -113,15 +113,19 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
           </span>
           <span className="text-slate-300">·</span>
           <select
+            aria-label="Language"
             value={language}
             onChange={(e) => onLanguageChange(e.target.value as SupportedLanguage)}
             className="text-xs font-medium bg-white border border-slate-300 rounded px-2 py-0.5 text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-400 cursor-pointer"
           >
             <option value="java">Java (.java)</option>
             <option value="python">Python (.py)</option>
+            <option value="c">C (.c)</option>
             <option value="cpp">C++ (.cpp)</option>
+            <option value="javascript">JavaScript (.js)</option>
             <option value="typescript">TypeScript (.ts)</option>
             <option value="go">Go (.go)</option>
+            <option value="rust">Rust (.rs)</option>
           </select>
           <span className="text-slate-400 text-xs font-mono">
             {lines.length} lines
@@ -144,15 +148,7 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
               <Flame className={`w-3.5 h-3.5 ${showHeatmap ? 'text-rose-600' : 'text-slate-500'}`} />
               <span>XAI Saliency (Demo)</span>
             </button>
-          ) : (
-            <div 
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
-              title="XAI Saliency — Not implemented yet. Python TreeSHAP backend is in development."
-            >
-              <Flame className="w-3.5 h-3.5 text-slate-400" />
-              <span>XAI Saliency — Not implemented yet</span>
-            </div>
-          )}
+          ) : null}
 
           {/* Edit Mode Toggle */}
           <button
@@ -164,7 +160,7 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
             }`}
           >
             <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-            <span>{isEditing ? 'Viewing' : 'Edit'}</span>
+            <span>{isEditing ? 'Preview' : 'Edit / paste'}</span>
           </button>
 
           {/* File Upload */}
@@ -172,7 +168,7 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
             type="file"
             ref={fileInputRef}
             onChange={handleFileChange}
-            accept=".java,.py,.cpp,.c,.h,.ts,.tsx,.js,.go,.rs,.txt"
+            accept=".java,.py,.c,.cpp,.h,.ts,.tsx,.js,.jsx,.go,.rs,.txt"
             className="hidden"
           />
           <button
@@ -220,10 +216,11 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
       {/* Code Area */}
       <div 
         ref={codeContainerRef}
-        className="max-h-[520px] overflow-auto font-mono text-xs leading-relaxed bg-white selection:bg-indigo-100"
+        className="source-canvas max-h-[520px] overflow-auto font-mono text-xs leading-relaxed selection:bg-indigo-200 selection:text-slate-950"
       >
         {isEditing ? (
           <textarea
+            aria-label="Source code"
             value={code}
             onChange={(e) => onCodeChange(e.target.value)}
             className="w-full h-96 p-4 font-mono text-xs leading-relaxed text-slate-900 bg-white focus:outline-none resize-y border-0"
@@ -257,7 +254,7 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
 
                   {/* Code Line Content */}
                   <div className="flex-1 overflow-x-auto pr-4 py-0.5 whitespace-pre font-mono text-slate-800">
-                    {lineText || ' '}
+                    {lineText.split(/(\/\/.*$|#.*$|"(?:\\.|[^"\\])*"|\b(?:class|public|private|static|boolean|return|int|def|import|from|if|else|for|while|const|let|function|package|void|new|try|catch|throw|true|false|null)\b)/g).map((part,i)=>i%2 ? <span className={part.startsWith('//') || part.startsWith('#') ? 'token-comment' : part.startsWith('"') ? 'token-string' : 'token-keyword'} key={i}>{part}</span> : part)}
                   </div>
 
                   {/* Inline Issue Badges (Benchmark Demo Only) */}
@@ -273,18 +270,18 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
                         title={`[Benchmark Data] ${issue.ruleId}: ${issue.title}`}
                       >
                         <Bug className="w-2.5 h-2.5" />
-                        <span>Demo: {issue.ruleId}</span>
+                        <span>{analysisMode === 'benchmark_demo' ? 'Demo' : 'SonarQube'} · {issue.ruleId}</span>
                       </span>
                     ))}
 
-                    {lineFindings.map((finding) => (
+                    {lineFindings.map((finding, index) => (
                       <span 
-                        key={finding.id} 
+                        key={index} 
                         className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-300"
-                        title={`[Benchmark Data] LLM: ${finding.title}`}
+                        title={finding.title}
                       >
                         <Sparkles className="w-2.5 h-2.5" />
-                        <span>Demo: {finding.title}</span>
+                        <span>{analysisMode === 'benchmark_demo' ? 'Demo' : 'Gemini'}: {finding.title}</span>
                       </span>
                     ))}
                   </div>

@@ -1,0 +1,14 @@
+[
+  {
+    "target": {
+      "sha256_cert_fingerprints": [
+        "39:E7:4E:92:6F:AE:A5:72:4B:10:1E:29:63:6D:B7:97:43:D6:65:9C:C1:42:3E:A8:1C:2F:27:D2:97:6A:D6:C6"
+      ],
+      "namespace": "android_app",
+      "package_name": "app.legacyreviewstudio.android"
+    },
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ]
+  }
+]

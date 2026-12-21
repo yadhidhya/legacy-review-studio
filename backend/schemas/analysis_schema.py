@@ -1,5 +1,5 @@
 from typing import List, Optional, Dict, Any, Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator
 
 class AnalyzeRequest(BaseModel):
     source_code: str = Field(
@@ -16,12 +16,14 @@ class AnalyzeRequest(BaseModel):
     )
     language: str = Field(
         ..., 
-        description="Programming language: java, python, cpp, typescript, or go"
+        description="Programming language: java, python, c, cpp, javascript, typescript, go, or rust"
     )
     project_name: Optional[str] = Field(
         default=None, 
         description="Optional name of the project or legacy module"
     )
+    include_gemini: Optional[bool] = None
+    time_zone: Optional[str] = Field(default=None, max_length=100)
 
     @field_validator("language")
     @classmethod
@@ -68,7 +70,7 @@ class SonarQubeResultSchema(BaseModel):
     debtRatio: str
     duplicatedLinesDensity: str
     coverage: str
-    cyclomaticComplexity: int
+    cyclomaticComplexity: Optional[int] = None
     cognitiveComplexity: int
     issues: List[SonarIssueSchema]
     integration_note: Optional[str] = None
@@ -86,30 +88,38 @@ class SonarQubeStatusResponse(BaseModel):
     scanner_type: Optional[str] = None
     status_message: str
 
-class LlmPatchSchema(BaseModel):
-    originalSnippet: str
-    proposedSnippet: str
-    diffSummary: str
-
 class LlmFindingSchema(BaseModel):
-    id: str
-    category: str
+    model_config = ConfigDict(strict=True, extra="forbid", str_strip_whitespace=True)
+
     title: str
     severity: Literal["HIGH", "MEDIUM", "LOW"]
-    lines: List[int]
+    lines: List[int] = Field(max_length=2, description="Empty, one line, or an inclusive start and end line (1-based).")
     rootCause: str
-    impactAnalysis: str
     recommendation: str
-    confidence: float
-    patch: Optional[LlmPatchSchema] = None
 
-class LlmReviewResultSchema(BaseModel):
+    @field_validator("title", "rootCause", "recommendation")
+    @classmethod
+    def validate_finding_text(cls, value: str) -> str:
+        if not value:
+            raise ValueError("Finding text must be nonempty")
+        return value
+
+class LlmReviewContentSchema(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", str_strip_whitespace=True)
+
     executiveSummary: str
-    hallucinationGroundingScore: float
+    findings: List[LlmFindingSchema]
+
+    @field_validator("executiveSummary")
+    @classmethod
+    def validate_summary(cls, value: str) -> str:
+        if not value:
+            raise ValueError("Review summary must be nonempty")
+        return value
+
+class LlmReviewResultSchema(LlmReviewContentSchema):
     reviewerModel: str
     latencySeconds: float
-    findings: List[LlmFindingSchema]
-    integration_note: Optional[str] = None
 
 class MetricComparisonSchema(BaseModel):
     metric: str
@@ -120,15 +130,39 @@ class MetricComparisonSchema(BaseModel):
     status: Literal["ALARM", "ELEVATED", "NOMINAL"]
     description: str
 
+PredictionStatus = Literal["not_configured", "model_loading", "completed", "development_baseline", "failed"]
+
+
+class DefectEvaluationSchema(BaseModel):
+    testProjects: list[str]
+    testRows: int
+    threshold: float
+
+
 class DefectPredictionResultSchema(BaseModel):
-    defectProbability: float
-    classification: Literal["DEFECT_PRONE", "CLEAN"]
-    decisionThreshold: float = 0.50
-    confidenceInterval: List[float]
-    modelName: str
-    trainedDataset: str
-    metrics: Dict[str, float]
-    metricsComparison: List[MetricComparisonSchema]
+    status: Optional[PredictionStatus] = None
+    defectProbability: Optional[FiniteFloat] = None
+    classification: Optional[Literal["DEFECT_PRONE", "CLEAN"]] = None
+    decisionThreshold: Optional[float] = 0.50
+    confidenceInterval: Optional[List[float]] = None
+    modelName: Optional[str] = None
+    modelVersion: Optional[str] = None
+    featureVersion: Optional[str] = None
+    language: Optional[str] = None
+    trainedDataset: Optional[str] = None
+    datasetName: Optional[str] = None
+    artifactId: Optional[str] = None
+    metrics: Optional[Dict[str, float]] = None
+    evaluation: Optional[DefectEvaluationSchema] = None
+    metricsComparison: Optional[List[MetricComparisonSchema]] = None
+    datasetStatus: Literal["development_baseline", "labeled_dataset", "unavailable"] = "development_baseline"
+    trainingRows: Optional[int] = None
+    features: Dict[str, int] = Field(default_factory=dict)
+    sourceFeatures: Dict[str, int | float] = Field(default_factory=dict)
+    unavailableFeatures: List[str] = Field(default_factory=list)
+    sonarCyclomaticComplexity: Optional[int] = None
+    integrationStatus: Literal["not_configured", "model_loading", "completed", "failed"] = "completed"
+    errorMessage: Optional[str] = None
     integration_note: Optional[str] = None
 
 class ShapFeatureSchema(BaseModel):
@@ -151,21 +185,71 @@ class XaiExplanationResultSchema(BaseModel):
 
 # --- Main API Response ---
 
+class Contribution(BaseModel):
+    feature: str
+    label: str
+    value: int
+    shapValue: FiniteFloat
+    direction: Literal["increases_risk", "decreases_risk", "neutral"]
+    explanation: str
+
+
+class LiveExplanation(BaseModel):
+    status: Literal["not_configured", "model_loading", "completed", "failed", "unavailable"]
+    explainerName: Optional[str] = None
+    modelName: Optional[str] = None
+    datasetStatus: Optional[str] = None
+    outputUnits: Literal["log_odds"] = "log_odds"
+    baseValue: Optional[FiniteFloat] = None
+    predictedValue: Optional[FiniteFloat] = None
+    defectProbability: Optional[FiniteFloat] = None
+    contributions: List[Contribution] = Field(default_factory=list)
+    topPositiveContributors: List[str] = Field(default_factory=list)
+    topNegativeContributors: List[str] = Field(default_factory=list)
+    limitations: List[str] = Field(default_factory=list)
+    errorCode: Optional[str] = None
+    errorMessage: Optional[str] = None
+
+class StaticFinding(BaseModel):
+    rule: str
+    message: str
+    severity: Literal["error", "warning", "info"]
+    line: Optional[int] = None
+    end_line: Optional[int] = None
+
+
+class StaticAnalysisResult(BaseModel):
+    engine: str
+    status: Literal["completed", "failed", "unavailable"]
+    findings: List[StaticFinding] = Field(default_factory=list)
+    message: Optional[str] = None
+    duration_seconds: Optional[FiniteFloat] = None
+
+
 class AnalysisResponse(BaseModel):
+    project_name: Optional[str] = None
+    saved: bool = False
     analysis_id: str
     status: str = "success"
     mode: str = "live_api"
     timestamp: str
+    local_timestamp: Optional[str] = None
+    time_zone: Optional[str] = None
     filename: str
     language: str
     lines_of_code: int
     services_status: Dict[str, str]
     message: str
+    static_analysis: Optional[StaticAnalysisResult] = None
+    boundary_findings: List[StaticFinding] = Field(default_factory=list)
     sonarqube: Optional[SonarQubeResultSchema] = None
     sonarqube_error: Optional[str] = None
     llmReview: Optional[LlmReviewResultSchema] = None
+    llm_error: Optional[str] = None
     defectPrediction: Optional[DefectPredictionResultSchema] = None
+    defect_prediction_error: Optional[str] = None
     xai: Optional[XaiExplanationResultSchema] = None
+    explainability: Optional[LiveExplanation] = None
 
 class HealthResponse(BaseModel):
     status: str = "ok"

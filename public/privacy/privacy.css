@@ -1,0 +1,7 @@
+:root{color-scheme:light;font-family:system-ui,sans-serif;color:#142e35;background:#f3f7f4}
+body{margin:0}
+main{width:min(calc(100% - 36px),680px);margin:clamp(22px,8vw,70px) auto;padding:clamp(22px,5vw,48px);box-sizing:border-box;border:1px solid #cddbd5;border-radius:16px;background:#fffdfa}
+h1{font-size:clamp(32px,6vw,48px);letter-spacing:-.045em;margin:.65em 0 .3em}
+h2{font-size:1.2rem;margin:1.65em 0 .5em}
+p{line-height:1.65;margin:0 0 .85em}
+.back{color:#075848;font-weight:650;text-underline-offset:.22em}

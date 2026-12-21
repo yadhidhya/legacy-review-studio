@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Privacy Policy | Legacy Review Studio</title>
+    <link rel="stylesheet" href="./privacy.css">
+  </head>
+  <body>
+    <main>
+      <a class="back" href="/">← Legacy Review Studio</a>
+      <h1>Privacy Policy</h1>
+      <p>Legacy Review Studio helps you inspect source code, understand findings and reopen previous reviews. Benchmark Demo is available without an account.</p>
+
+      <h2>Sign-in and Google account data</h2>
+      <p>Supabase manages sign-in. If you continue with Google, Google shares basic account information with Supabase, such as your email and profile. The Studio uses your account ID to associate reviews with you and display your own history. It uses your email to identify the signed-in account. The Studio does not request access to Gmail, Google Drive, or your contacts.</p>
+      <p>The Studio uses a browser cookie to maintain your sign-in session. Your browser stores your Bright or Dark appearance preference locally. Signing out clears the Studio session cookie.</p>
+
+      <h2>Code submitted for review</h2>
+      <p>The open-source analyzers inspect submitted code in the Studio backend. If you select Gemini review, the Studio sends your submitted source code, filename, and language to Google. Google may use submissions from its free tier to improve its products. Leave Gemini off for source that includes confidential information, personal data, or secrets. If a separate SonarQube service is enabled, its scanner processes the uploaded source. Java scoring and SHAP explanations run in the Studio backend.</p>
+
+      <h2>Saved results</h2>
+      <p>Your account’s saved reviews include filenames, review findings, scores where available, and other run details. The Studio does not save the original uploaded source file in the review database, although a finding may quote parts of it. Saved reviews remain available until they are removed from storage. You can view or export your own reviews while signed in.</p>
+
+      <h2>Questions and deletion requests</h2>
+      <p>Contact the project maintainer using the support address shown by Google during sign-in if you have a privacy question or want to request removal of your account or saved reviews.</p>
+    </main>
+  </body>
+</html>

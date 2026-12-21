@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Legacy Review Studio</string>
+    <string name="launch_url" translatable="false">https://legacy-review-studio.3-111-239-73.sslip.io/workspace</string>
+    <string name="open_workspace">Open workspace</string>
+    <string name="workspace_description">Open your code reviews in your Android browser.</string>
+    <string name="browser_unavailable">No compatible browser could open the workspace. Enable a browser and try again.</string>
+    <color name="studio_navy">#112330</color>
+</resources>

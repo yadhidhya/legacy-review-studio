@@ -18,6 +18,7 @@ import {
   FileCode2
 } from 'lucide-react';
 import { BenchmarkCase, LiveAnalysisResult } from '../types';
+import { ReviewTimestamp } from './ReviewTimestamp';
 
 interface ReportsViewProps {
   currentBenchmark: BenchmarkCase;
@@ -78,15 +79,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
 
     // Live analysis exists: Render honest live ingestion report
-    const handleDownloadLiveJson = () => {
-      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(liveAnalysisResult, null, 2));
-      const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute('href', dataStr);
-      downloadAnchor.setAttribute('download', `${liveAnalysisResult.analysis_id}-live-report.json`);
-      document.body.appendChild(downloadAnchor);
-      downloadAnchor.click();
-      downloadAnchor.remove();
-    };
+    const exportUrl = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(liveAnalysisResult, null, 2));
 
     return (
       <div className="space-y-6 max-w-5xl mx-auto print:max-w-none">
@@ -109,13 +102,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <span>Print / PDF</span>
             </button>
 
-            <button
-              onClick={handleDownloadLiveJson}
+            <a
+              href={exportUrl}
+              download={`${liveAnalysisResult.analysis_id}-live-report.json`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-800 rounded text-xs font-medium hover:bg-slate-200 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export JSON</span>
-            </button>
+            </a>
           </div>
         </div>
 
@@ -128,7 +122,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               Code Ingestion & Validation Audit Receipt
             </h1>
             <p className="text-xs text-slate-500 font-mono">
-              Timestamp: {liveAnalysisResult.timestamp} · Target: {liveAnalysisResult.filename}
+              {liveAnalysisResult.analysis_id} · {liveAnalysisResult.project_name} · <ReviewTimestamp
+                timestamp={liveAnalysisResult.timestamp} localTimestamp={liveAnalysisResult.local_timestamp} timeZone={liveAnalysisResult.time_zone}
+              /> · {liveAnalysisResult.filename}
             </p>
           </div>
 
@@ -156,21 +152,32 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <span>FastAPI Ingestion & Pydantic Schema Validation</span>
                 <span className="font-mono font-bold text-emerald-700">COMPLETED (200 OK)</span>
               </div>
-              <div className="py-2 flex items-center justify-between">
-                <span>SonarQube Static Analysis</span>
-                <span className="font-mono font-bold text-emerald-700">IMPLEMENTED</span>
-              </div>
+              {liveAnalysisResult.static_analysis && <div className="py-2 flex items-center justify-between">
+                <span>{liveAnalysisResult.static_analysis.engine} static analysis</span>
+                <span className="font-mono font-bold">{liveAnalysisResult.static_analysis.status.toUpperCase()}
+                  {liveAnalysisResult.static_analysis.status === 'completed' && ` · ${liveAnalysisResult.static_analysis.findings.length} findings`}
+                </span>
+              </div>}
+              {!!liveAnalysisResult.boundary_findings?.length && <div className="py-2 flex items-center justify-between">
+                <span>Documented boundary checks</span>
+                <span className="font-mono font-bold">{liveAnalysisResult.boundary_findings.length} findings</span>
+              </div>}
+              {(!liveAnalysisResult.static_analysis || liveAnalysisResult.services_status.sonarqube !== 'disabled') &&
+                <div className="py-2 flex items-center justify-between">
+                  <span>SonarQube Static Analysis</span>
+                  <span className="font-mono font-bold">{liveAnalysisResult.services_status.sonarqube.toUpperCase()}</span>
+                </div>}
               <div className="py-2 flex items-center justify-between">
                 <span>LLM Semantic Code Review</span>
-                <span className="font-mono font-bold text-amber-700">IN DEVELOPMENT</span>
+                <span className="font-mono font-bold text-slate-700">{liveAnalysisResult.services_status.llm_review.replaceAll('_', ' ').toUpperCase()}</span>
               </div>
               <div className="py-2 flex items-center justify-between">
                 <span>ML Defect Prediction Classifier</span>
-                <span className="font-mono font-bold text-slate-500">NOT IMPLEMENTED YET</span>
+                <span className="font-mono font-bold text-slate-500">{liveAnalysisResult.services_status.defect_prediction.replaceAll('_', ' ').toUpperCase()}</span>
               </div>
               <div className="py-2 flex items-center justify-between">
-                <span>TreeSHAP Explainability Attributions</span>
-                <span className="font-mono font-bold text-slate-500">NOT IMPLEMENTED YET</span>
+                <span>SHAP feature contributions</span>
+                <span className="font-mono font-bold text-slate-500">{(liveAnalysisResult.explainability?.status ?? 'unavailable').replaceAll('_', ' ').toUpperCase()}</span>
               </div>
             </div>
           </div>

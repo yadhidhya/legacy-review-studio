@@ -16,6 +16,7 @@ import {
   Clock
 } from 'lucide-react';
 import { AnalysisHistoryItem } from '../types';
+import { ReviewTimestamp } from './ReviewTimestamp';
 
 interface HistoryViewProps {
   history: AnalysisHistoryItem[];
@@ -149,7 +150,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100 font-mono">
                 {currentRecords.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={item.id} data-run-mode={item.mode} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">
                       {item.id}
                     </td>
@@ -168,7 +169,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     </td>
 
                     <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px]">
-                      {item.date}
+                      <ReviewTimestamp timestamp={item.date} localTimestamp={item.localTimestamp} timeZone={item.timeZone} />
                     </td>
 
                     <td className="py-3.5 px-4 font-sans">
@@ -183,7 +184,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
                     <td className="py-3.5 px-4 font-sans">
                       <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                        {item.mode === 'LIVE_FASTAPI' ? 'FASTAPI INGESTED' : item.status.replace(/_/g, ' ')}
+                        {item.status.replace(/_/g, ' ')}
                       </span>
                     </td>
 
@@ -207,13 +208,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                             </button>
                           </>
                         ) : (
-                          <button
+                          <><button onClick={() => onViewReport(item)} className="secondary">Report</button><button
                             onClick={() => onLoadHistoryItem(item)}
                             className="px-2.5 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 rounded transition-colors inline-flex items-center gap-1"
                           >
                             <Eye className="w-3 h-3" />
                             <span>View Details</span>
-                          </button>
+                          </button></>
                         )}
                       </div>
                     </td>

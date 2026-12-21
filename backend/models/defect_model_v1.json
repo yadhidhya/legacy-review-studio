@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "featureVersion": "java-static-v1",
+  "datasetStatus": "development_baseline",
+  "datasetName": "Handwritten Java defect development samples v1",
+  "datasetSha256": "071d8759b162a8c80cd6bb38ae60415fc8cdda35fa61495e80cd55226a054eeb",
+  "trainingRows": 20,
+  "modelName": "Java logistic regression v1",
+  "weights": {
+    "linesOfCode": 0.2293502451737401,
+    "blankLines": 0.0,
+    "commentLines": -0.27189555639236374,
+    "branches": -0.46427084073281943,
+    "loops": -0.08338961434456806,
+    "methods": 0.0,
+    "maxBraceDepth": 2.0447821102423545,
+    "exceptionHandlers": -0.6448863588501619,
+    "numericLiterals": 0.10801325759674263
+  },
+  "intercept": -5.656407687435376
+}

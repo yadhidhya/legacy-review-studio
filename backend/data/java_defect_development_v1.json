@@ -1,0 +1,26 @@
+{
+  "name": "Handwritten Java defect development samples v1",
+  "status": "development_baseline",
+  "samples": [
+    {"id":"clean-square","defective":0,"reason":"Returns the square for the stated small inputs.","source":"class Square { int square(int n) { return n * n; } }"},
+    {"id":"clean-even","defective":0,"reason":"Even numbers are divisible by two.","source":"class Parity { boolean even(int n) { return n % 2 == 0; } }"},
+    {"id":"clean-discount","defective":0,"reason":"The qualifying threshold is inclusive.","source":"class Discount { int total(int amount) { if (amount >= 1000) return amount - 100; return amount; } }"},
+    {"id":"clean-count","defective":0,"reason":"Visits all elements in bounds.","source":"class Count { int count(int[] a) { int n = 0; for (int i = 0; i < a.length; i++) { if (a[i] > 0) n++; } return n; } }"},
+    {"id":"clean-clamp","defective":0,"reason":"Clamps to the stated range of 0 through 100.","source":"class Clamp { int clamp(int n) { if (n < 0) return 0; if (n > 100) return 100; return n; } }"},
+    {"id":"clean-parse","defective":0,"reason":"Returns the fallback for invalid numeric input.","source":"class Parse { int parse(String s) { try { return Integer.parseInt(s); } catch (NumberFormatException ex) { return 0; } } }"},
+    {"id":"clean-subtract","defective":0,"reason":"Computes the balance after a debit.","source":"class Balance { int debit(int balance, int amount) { return balance - amount; } }"},
+    {"id":"clean-empty","defective":0,"reason":"Returns zero when there is no first element.","source":"class First {\n // The array is non-null.\n int first(int[] a) { return a.length == 0 ? 0 : a[0]; }\n}"},
+    {"id":"clean-positive","defective":0,"reason":"Checks strictly positive integers.","source":"class Positive { boolean test(int a) { return a > 0; } }"},
+    {"id":"clean-join","defective":0,"reason":"Keeps both inputs in their original order.","source":"class Join { String join(String a, String b) { return a + b; } }"},
+    {"id":"bug-first","defective":1,"reason":"Accesses the first element of an empty array.","source":"class First { int first(int[] a) { if (a.length >= 0) { return a[0]; } return 0; } }"},
+    {"id":"bug-threshold","defective":1,"reason":"Excludes orders at the inclusive delivery threshold.","source":"class Delivery {\n // Orders of at least 50 ship free.\n int fee(int order) {\n  if (order > 50) { return 0; }\n  return 5;\n }\n}"},
+    {"id":"bug-sum","defective":1,"reason":"The last iteration indexes one beyond the array.","source":"class Sum {\n int sum(int[] a) {\n  int total = 0;\n  for (int i = 0; i <= a.length; i++) { total += a[i]; }\n  return total;\n }\n}"},
+    {"id":"bug-loop","defective":1,"reason":"The loop fails to advance for even values.","source":"class Loop { int count(int n) { int i = 0; while (i < n) { if (i % 2 == 0) { continue; } i++; } return i; } }"},
+    {"id":"bug-fallback","defective":1,"reason":"Repeats the same parse that just failed.","source":"class Retry { int parse(String s) { try { return Integer.parseInt(s); } catch (NumberFormatException ex) { return Integer.parseInt(s); } } }"},
+    {"id":"bug-divide","defective":1,"reason":"Division occurs in the zero-denominator branch.","source":"class Ratio { int ratio(int a, int b) { if (b == 0) { return a / b; } return 0; } }"},
+    {"id":"bug-search","defective":1,"reason":"Stops after the first nonmatching element.","source":"class Find { boolean has(int[] a, int key) { for (int i = 0; i < a.length; i++) { if (a[i] == key) { return true; } else { return false; } } return false; } }"},
+    {"id":"bug-min","defective":1,"reason":"Updates the minimum when a larger value is encountered.","source":"class Minimum {\n int min(int[] a) {\n  int result = a[0];\n  for (int i = 1; i < a.length; i++) {\n   if (a[i] > result) { result = a[i]; }\n  }\n  return result;\n }\n}"},
+    {"id":"bug-tax","defective":1,"reason":"Integer division truncates the rate to zero.","source":"class Tax { int tax(int total) { return total * (15 / 100); } }"},
+    {"id":"bug-reverse","defective":1,"reason":"Reversal starts at length rather than the last valid index.","source":"class Reverse { String reverse(String input) { String out = \"\"; for (int i = input.length(); i >= 0; i--) { out += input.charAt(i); } return out; } }"}
+  ]
+}

@@ -1,4 +1,4 @@
-export type SupportedLanguage = 'java' | 'python' | 'cpp' | 'typescript' | 'go';
+export type SupportedLanguage = 'java' | 'python' | 'c' | 'cpp' | 'javascript' | 'typescript' | 'go' | 'rust';
 
 export type SonarSeverity = 'BLOCKER' | 'CRITICAL' | 'MAJOR' | 'MINOR' | 'INFO';
 export type SonarIssueType = 'BUG' | 'VULNERABILITY' | 'CODE_SMELL' | 'SECURITY_HOTSPOT';
@@ -32,7 +32,7 @@ export interface SonarQubeResult {
   debtRatio: string;
   duplicatedLinesDensity: string;
   coverage: string;
-  cyclomaticComplexity: number;
+  cyclomaticComplexity: number | null;
   cognitiveComplexity: number;
   issues: SonarIssue[];
   projectKey?: string;
@@ -83,6 +83,21 @@ export interface LlmReviewResult {
   reviewerModel: string;
   latencySeconds: number;
   findings: LlmFinding[];
+}
+
+export interface LiveLlmFinding {
+  title: string;
+  severity: 'HIGH' | 'MEDIUM' | 'LOW';
+  lines: [] | [number] | [number, number];
+  rootCause: string;
+  recommendation: string;
+}
+
+export interface LiveLlmReviewResult {
+  executiveSummary: string;
+  reviewerModel: string;
+  latencySeconds: number;
+  findings: LiveLlmFinding[];
 }
 
 export interface MetricComparison {
@@ -154,6 +169,8 @@ export interface AnalysisHistoryItem {
   language: SupportedLanguage;
   date: string;
   timestamp: number;
+  localTimestamp?: string | null;
+  timeZone?: string | null;
   mode: 'LIVE_FASTAPI' | 'BENCHMARK_DEMO';
   defectProbability?: number | null;
   classification?: 'DEFECT_PRONE' | 'CLEAN' | 'PENDING_INTEGRATION';
@@ -165,11 +182,71 @@ export interface AnalysisHistoryItem {
   stageNote?: string;
 }
 
+export interface LiveExplanation {
+  status: 'completed' | 'failed' | 'unavailable' | 'not_configured' | 'model_loading';
+  explainerName: string | null;
+  modelName: string | null;
+  datasetStatus: string | null;
+  baseValue: number | null;
+  predictedValue: number | null;
+  defectProbability: number | null;
+  contributions: { feature: string; label: string; value: number; shapValue: number;
+    direction: 'increases_risk' | 'decreases_risk' | 'neutral'; explanation: string }[];
+  topPositiveContributors: string[];
+  topNegativeContributors: string[];
+  limitations: string[];
+  errorMessage: string | null;
+}
+
+export interface LiveDefectPrediction {
+  status?: 'not_configured' | 'model_loading' | 'completed' | 'development_baseline' | 'failed' | null;
+  defectProbability: number | null;
+  classification: 'DEFECT_PRONE' | 'CLEAN' | null;
+  decisionThreshold: number | null;
+  modelName: string | null;
+  modelVersion?: string | null;
+  featureVersion?: string | null;
+  language?: string | null;
+  trainedDataset: string | null;
+  datasetName?: string | null;
+  datasetStatus: 'development_baseline' | 'labeled_dataset' | 'unavailable';
+  artifactId?: string | null;
+  metrics?: Record<string, number> | null;
+  evaluation?: { testProjects: string[]; testRows: number; threshold: number } | null;
+  trainingRows?: number | null;
+  features: Record<string, number>;
+  sourceFeatures?: Record<string, number>;
+  unavailableFeatures?: string[];
+  sonarCyclomaticComplexity?: number | null;
+  integrationStatus: 'completed' | 'not_configured' | 'model_loading' | 'failed';
+  errorMessage?: string | null;
+}
+
+export interface StaticFinding {
+  rule: string;
+  message: string;
+  severity: 'error' | 'warning' | 'info';
+  line: number | null;
+  end_line: number | null;
+}
+
+export interface StaticAnalysisResult {
+  engine: string;
+  status: 'completed' | 'failed' | 'unavailable';
+  findings: StaticFinding[];
+  message?: string | null;
+  duration_seconds?: number | null;
+}
+
 export interface LiveAnalysisResult {
+  saved?: boolean;
+  project_name?: string | null;
   analysis_id: string;
   status: string;
   mode: 'live_api';
   timestamp: string;
+  local_timestamp?: string | null;
+  time_zone?: string | null;
   filename: string;
   language: SupportedLanguage;
   lines_of_code: number;
@@ -177,23 +254,25 @@ export interface LiveAnalysisResult {
     api_server: string;
     code_ingestion: string;
     sonarqube: string;
+    static_analysis?: StaticAnalysisResult['status'];
     llm_review: string;
     defect_prediction: string;
     xai_explainer: string;
   };
   message: string;
+  static_analysis?: StaticAnalysisResult | null;
+  boundary_findings?: StaticFinding[];
   sonarqube?: SonarQubeResult | null;
   sonarqube_error?: string | null;
-  llmReview?: LlmReviewResult | null;
-  defectPrediction?: DefectPredictionResult | null;
+  llmReview?: LiveLlmReviewResult | null;
+  llm_error?: string | null;
+  defectPrediction?: LiveDefectPrediction | null;
+  defect_prediction_error?: string | null;
   xai?: XaiExplanationResult | null;
+  explainability?: LiveExplanation | null;
 }
 
 export interface AppSettings {
-  classifierModel: string;
-  decisionThreshold: number;
-  llmReviewModel: string;
-  llmTemperature: number;
   staticRuleProfile: string;
   xaiEngine: 'TreeSHAP' | 'LIME' | 'Integrated Gradients';
   legacySystemModernizationMode: boolean;

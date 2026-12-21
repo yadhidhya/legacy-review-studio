@@ -1,0 +1,41 @@
+Legacy Review Studio – Android mentor demo
+
+1. Extract the ZIP in your phone’s Files app. Open Legacy Review Studio and sign
+   in. Choose Live API, then Code Review. Upload one sample at a time and run the
+   analysis. You can also paste the code and enter the filename and language.
+
+2. Start with DiscountCalculator.java. If your account offers Include Gemini
+   review, select it before submitting this sample.
+   • The comment says bills of ₹1,000 or more get ₹100 off.
+   • Line 4 uses >, so exactly ₹1,000 misses the discount and returns ₹1,000.
+   • The Boundary check should flag line 4 and recommend >=. Gemini also
+     identified the bug during the live verification. Gemini wording can vary.
+   • Open ML defect prediction and SHAP Explainability. The ML panel shows a
+     file-level risk estimate. SHAP shows how the model’s features affected it.
+
+3. Upload DiscountCalculatorFixed.java. Line 4 now uses >=. The boundary warning
+   should disappear. At exactly ₹1,000 the method now returns ₹900. The two
+   files can receive the same risk score because this edit leaves the model’s
+   input features unchanged. PMD may still report Java style findings.
+
+4. Upload AuditUnusedField.java. PMD should flag the unused private field
+   unusedCounter on line 3. The public deployment uses PMD for Java and has
+   SonarQube disabled.
+
+5. Upload AuditUndefined.py and choose Python. Ruff should flag the undefined
+   name prise on line 2. The function’s parameter is spelled price. ML and SHAP
+   are currently available for Java reviews, so both should show unavailable
+   for this Python file.
+
+6. Close and reopen the app. In Analysis History, find DiscountCalculator.java
+   and choose View Details or Report. Check that the original boundary finding
+   is still present. Use Export JSON in the report if your mentor wants a copy.
+
+Expected Java boundary behavior
+Bill amount     Buggy method     Corrected method
+₹999            ₹999             ₹999
+₹1,000          ₹1,000           ₹900
+₹1,001          ₹901             ₹901
+
+Live workspace
+https://legacy-review-studio-production.up.railway.app/workspace

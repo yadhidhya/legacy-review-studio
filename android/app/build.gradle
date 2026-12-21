@@ -1,0 +1,33 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+android {
+    namespace 'app.legacyreviewstudio.android'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+
+    defaultConfig {
+        applicationId 'app.legacyreviewstudio.android'
+        minSdk 24
+        targetSdk 36
+        versionCode 4
+        versionName '1.0.3'
+    }
+
+    sourceSets.main.res.srcDir(layout.buildDirectory.dir('generated/studioIcon'))
+}
+
+def copyStudioIcon = tasks.register('copyStudioIcon', Copy) {
+    from(rootProject.file('../public/icons/studio-maskable-512.png'))
+    into(layout.buildDirectory.dir('generated/studioIcon/drawable-nodpi'))
+    rename { 'studio_icon.png' }
+}
+
+tasks.named('preBuild') {
+    dependsOn(copyStudioIcon)
+}
+
+dependencies {
+    implementation 'androidx.browser:browser:1.10.0'
+}
